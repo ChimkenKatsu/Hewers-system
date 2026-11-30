@@ -198,10 +198,10 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
    {onRegister&&<button className="btn" onClick={onRegister}>Register New Worker</button>}
    <button className={onRegister?'text-btn':'btn'} onClick={()=>recognitionDialog.current?.close()}>Return to scanner</button>
   </dialog>
-  <div className="camera-stage" data-preview={hasPreview?'live':siteId?'waiting':'select-site'}>
+  <div className="camera-stage" data-preview={hasPreview?'live':siteId?'waiting':'select-site'} data-camera-error={!!cameraError&&!paused||undefined}>
    <video ref={video} muted playsInline disablePictureInPicture aria-label="Live check-in camera" aria-hidden={!hasPreview}/>
-   {siteId&&<div className="face-guide" aria-hidden="true"/>}
-   {!hasPreview&&<div className="camera-placeholder" aria-hidden="true"><ScanFace size={42}/></div>}
+   {siteId&&!cameraError&&<div className="face-guide" aria-hidden="true"/>}
+   {!hasPreview&&(cameraError&&!paused?<div className="camera-recovery"><TriangleAlert size={32} aria-hidden="true"/><h3>Camera unavailable</h3><p>{cameraError}</p><button className="btn" onClick={()=>setRetry(value=>value+1)}>Retry camera</button></div>:<div className="camera-placeholder" aria-hidden="true"><ScanFace size={42}/></div>)}
    <div className="kiosk-top-overlay">
     {onBack&&<button className="text-btn kiosk-back" onClick={onBack}><ArrowLeft size={16}/>Attendance</button>}
     <h2 id="hands-free-check-in-heading" tabIndex={-1}>Hands-free attendance</h2>
@@ -224,7 +224,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
      <div><strong>{result.kind==='matched'?result.worker:result.kind==='saved'?'Saved offline':'Scan needs attention'}</strong><span>{result.text}</span></div>
     </div>}
     <p className="kiosk-status">{status}</p></div>
-    {!!siteId&&<button className="btn secondary scanner-control" onClick={()=>cameraError&&!paused?setRetry(value=>value+1):setPaused(value=>!value)}>{paused?'Resume camera':cameraError?'Retry camera':'Pause camera'}</button>}
+    {!!siteId&&(!cameraError||paused)&&<button className="btn secondary scanner-control" onClick={()=>setPaused(value=>!value)}>{paused?'Resume camera':'Pause camera'}</button>}
    </div>
   </div>
   {offline.queued>0&&<p className="kiosk-queue">{offline.queued} {offline.queued===1?'scan':'scans'} waiting to sync</p>}

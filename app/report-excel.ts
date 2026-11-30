@@ -33,6 +33,7 @@ export async function downloadReportExcel(kind:ReportKind,rows:(string|number)[]
 
 export function createPayrollWorkbook(rows:PayrollRow[]){
  const book=new ExcelJS.Workbook();
+ book.calcProperties.fullCalcOnLoad=true;
  const sheet=book.addWorksheet('Weekly payroll',{views:[{state:'frozen',ySplit:1}]});
  const header=sheet.addRow(payrollColumns);
  header.font={name:'Calibri',size:11,bold:true,color:{argb:'FFFFFFFF'}};
@@ -60,6 +61,10 @@ export function createPayrollWorkbook(rows:PayrollRow[]){
      widths[index]=Math.max(widths[index],Math.min(255,needed));
      if(needed>255)cell.alignment={wrapText:true};
    });
+   const n=record.number;
+   const gross=record.getCell(7);
+   gross.numFmt='#,##0.00';
+   gross.value={formula:`IF(COUNT(D${n},F${n})=2,ROUND(D${n}*F${n},2),"")`,result:row.weekly_pay??undefined};
  }
  widths.forEach((size,index)=>{sheet.getColumn(index+1).width=size;});
  return book;

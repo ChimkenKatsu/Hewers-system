@@ -441,3 +441,73 @@
  .kiosk-scan .scanner-control{min-height:44px;padding:8px 12px}
  .kiosk-scan .kiosk-status{font-size:14px;overflow-wrap:anywhere}
 }
+
+/* Keep recovery guidance inside the camera area on every screen size. */
+.kiosk-scan .camera-recovery{
+ grid-area:2/1;position:relative;z-index:2;align-self:center;justify-self:center;
+ width:min(340px,calc(100% - 32px));padding:24px;border-radius:14px;
+ background:#fff;color:#082c45;text-align:center;box-shadow:0 12px 32px #001a3050;
+}
+.kiosk-scan .camera-recovery svg{color:#bd4e39}
+.kiosk-scan .camera-recovery h3{font-size:19px;margin:10px 0 6px}
+.kiosk-scan .camera-recovery p{font-size:14px;line-height:1.5;margin:0 0 16px}
+.kiosk-scan .camera-recovery .btn{min-height:44px;justify-content:center}
+.kiosk-scan [data-camera-error] .kiosk-feedback{min-height:0;padding:8px 16px}
+.kiosk-scan [data-camera-error] .kiosk-status{font-size:0}
+.kiosk-scan [data-camera-error] .kiosk-status::after{content:"Camera access needed";font-size:14px}
+@media(max-width:700px){
+ .app-shell .kiosk-scan [data-camera-error] .kiosk-feedback{display:block;min-height:0;text-align:center}
+ .app-shell .kiosk-scan .camera-recovery{padding:20px}
+}
+
+/* Consistent spacing and readable actions across the workspace. */
+.app-shell .panel{min-width:0}
+.app-shell .panel-head{gap:16px}
+.app-shell .panel-head>div{min-width:0}
+.app-shell :is(.panel-head h2,.page-heading h1){overflow-wrap:anywhere}
+.app-shell :is(button,input,select,textarea){font-family:inherit}
+.app-shell :is(.error,.notice){overflow-wrap:anywhere}
+.app-shell .table-scroll{max-width:100%;overflow-x:auto}
+.app-shell .modal{max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
+@media(max-width:700px){
+ .app-shell .panel-head{display:flex;flex-wrap:wrap;align-items:center}
+ .app-shell .panel-head .btn{min-height:44px}
+ .app-shell .content{overflow-wrap:anywhere}
+ .app-shell .modal{width:calc(100% - 24px)}
+ .app-shell .modal-actions{display:flex;flex-wrap:wrap;gap:8px}
+ .app-shell .modal-actions .btn{flex:1 1 130px;min-height:44px}
+ .app-shell .notification-item-actions{justify-content:flex-start}
+}
+
+/* Subtle feedback for navigation and completed actions. */
+@keyframes hewers-enter{
+ from{opacity:0;transform:translateY(8px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@keyframes hewers-dialog-enter{
+ from{opacity:0;transform:translateY(10px) scale(.985)}
+ to{opacity:1;transform:translateY(0) scale(1)}
+}
+@media (prefers-reduced-motion: no-preference){
+ .app-shell :is(.mobile-home,.page-heading,.notifications-layout,.mobile-record-list){animation:hewers-enter .25s ease-out both}
+ .app-shell :is(.modal,.mobile-record-detail,.worker-profile-dialog,.camera-recovery){animation:hewers-dialog-enter .2s ease-out both}
+ .app-shell :is(.toast,.kiosk-result){animation:hewers-enter .22s ease-out both}
+ .app-shell :is(.btn,.mobile-main-action,.mobile-worker-row,.mobile-attendance-card,.mobile-material-card,.mobile-tabbar button,.sidebar nav button){
+  transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+ }
+ .app-shell :is(.btn,.mobile-main-action,.mobile-worker-row,.mobile-attendance-card,.mobile-material-card):active{transform:scale(.985)}
+ @media (hover:hover){
+  .app-shell :is(.mobile-worker-row,.mobile-attendance-card,.mobile-material-card):hover{background:#edf4f8}
+  .app-shell .btn:hover:not(:disabled){box-shadow:0 4px 12px #00244824}
+ }
+}
+@media (prefers-reduced-motion: reduce){
+ .app-shell *, .app-shell *::before, .app-shell *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+/* Keep the camera visible through the scanner controls and confirmation. */
+.kiosk-scan .camera-stage[data-preview="live"] :is(.kiosk-top-overlay,.kiosk-feedback){background:rgb(255 255 255 / 58%)}
+.kiosk-scan .camera-stage[data-preview="live"] .kiosk-result{background:rgb(255 255 255 / 88%)}
+@media(max-width:700px){
+ .kiosk-scan .camera-stage[data-preview="live"] :is(.kiosk-top-overlay,.kiosk-feedback){background:rgb(255 255 255 / 65%)}
+}

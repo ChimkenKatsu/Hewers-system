@@ -7,7 +7,7 @@ import {grossPay,parsePayrollRate,payrollColumns,type PayrollRow} from './payrol
 import ResponsiveTable from './ResponsiveTable';
 
 type PayrollResult={rows:PayrollRow[];revision:number};
-const columns=[...payrollColumns,'Review'];
+const columns=['Worker','Week start','Hours to pay','Hourly rate','Weekly gross pay','Review'];
 const decimal=new Intl.NumberFormat('en-PH',{minimumFractionDigits:2,maximumFractionDigits:4});
 const money=new Intl.NumberFormat('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
 
@@ -123,13 +123,11 @@ export default function PayrollPanel({workspaceId}:{workspaceId:string}){
       <ResponsiveTable labels={columns}>
         <thead><tr>{columns.map(column=><th key={column} scope="col">{column}</th>)}</tr></thead>
         <tbody>{rows.map(row=><tr key={row.idnum}>
-          <td>{row.idnum}</td>
           <td><strong>{row.name}</strong></td>
-          <td>{row.rate===null?'—':decimal.format(row.rate)}</td>
-          <td><input aria-label={'Hourly rate for '+row.name} inputMode="decimal" size={10} value={row.text} disabled={saving}
-            onChange={event=>{setDraft({...draft,[row.idnum]:event.target.value});setStatus('');}}/></td>
           <td>{row.week_start}</td>
           <td>{decimal.format(row.hours_to_pay)}</td>
+          <td><input aria-label={'Hourly rate for '+row.name} inputMode="decimal" size={10} value={row.text} disabled={saving}
+            onChange={event=>{setDraft({...draft,[row.idnum]:event.target.value});setStatus('');}}/></td>
           <td><strong>{row.gross===null?'—':money.format(row.gross)}</strong></td>
           <td>{row.issues.length?<ul>{row.issues.map(issue=><li key={issue.date+issue.text}>{issue.date} · {issue.text}</li>)}</ul>:'Ready'}</td>
         </tr>)}</tbody>
