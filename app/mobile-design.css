@@ -511,3 +511,9 @@
 @media(max-width:700px){
  .kiosk-scan .camera-stage[data-preview="live"] :is(.kiosk-top-overlay,.kiosk-feedback){background:rgb(255 255 255 / 65%)}
 }
+
+/* Keep the scanner title accessible while giving the camera more room. */
+.kiosk-scan #hands-free-check-in-heading{
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+ clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0;
+}
