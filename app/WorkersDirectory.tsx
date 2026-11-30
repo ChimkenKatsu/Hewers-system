@@ -6,6 +6,7 @@ import type {Access} from './permissions';
 import {can} from './permissions';
 import {readApiJson} from './api-client';
 import ConfirmDialog from './ConfirmDialog';
+import ProfileEditor from './ProfileEditor';
 
 export default function WorkersDirectory({data,access,query,workspaceId,revision,onUpdated}:{data:State;access:Access;query:string;workspaceId:string;revision:number;onUpdated:(state:State,revision:number)=>void}){
  const [filter,setFilter]=useState('active'),[confirm,setConfirm]=useState<Worker|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
@@ -55,6 +56,7 @@ export default function WorkersDirectory({data,access,query,workspaceId,revision
      <h2 id={headingId}>{selected.name}</h2>
      <button type="button" className="icon-btn" aria-label="Close worker profile" disabled={busy} onClick={closeProfile}><X size={20}/></button>
     </header>
+    <ProfileEditor kind="worker" id={selected.id} initialName={selected.name} workspaceId={workspaceId} editable={can(access,'face-enroll')}/>
     <dl>
      <div><dt>Trade / role</dt><dd>{selected.trade}</dd></div>
      <div><dt>Assigned site</dt><dd>{data.sites.find(site=>site.id===selected.siteId)?.name||selected.siteId}</dd></div>
