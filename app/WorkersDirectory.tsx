@@ -11,6 +11,7 @@ import ProfileEditor from './ProfileEditor';
 export default function WorkersDirectory({data,access,query,workspaceId,revision,onUpdated}:{data:State;access:Access;query:string;workspaceId:string;revision:number;onUpdated:(state:State,revision:number)=>void}){
  const [filter,setFilter]=useState('active'),[confirm,setConfirm]=useState<Worker|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const [selectedId,setSelectedId]=useState<string|null>(null);
+ const [startsWith,setStartsWith]=useState('');
  const dialog=useRef<HTMLDialogElement>(null);
  const headingId=useId();
  const selected=data.workers.find(worker=>worker.id===selectedId);
@@ -29,7 +30,7 @@ export default function WorkersDirectory({data,access,query,workspaceId,revision
   setError('');
  }
  const inFlight=useRef(false);
- const rows=data.workers.filter(w=>(filter==='all'||(filter==='archived')===Boolean(w.archivedAt))&&[w.name,w.trade,data.sites.find(s=>s.id===w.siteId)?.name||''].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+ const rows=data.workers.filter(w=>(filter==='all'||(filter==='archived')===Boolean(w.archivedAt))&&w.name.trim().toLocaleLowerCase().startsWith(startsWith.trim().toLocaleLowerCase())&&[w.name,w.trade,data.sites.find(s=>s.id===w.siteId)?.name||''].join(' ').toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true})||a.id.localeCompare(b.id));
  async function update(worker:Worker){
   if(inFlight.current)return;inFlight.current=true;setBusy(true);setError('');setMessage('');
   try{
@@ -41,6 +42,7 @@ export default function WorkersDirectory({data,access,query,workspaceId,revision
  }
  return <div className="workers-directory">
   <div className="panel-head"><div><h2>All workers</h2></div><label>Worker status<select value={filter} disabled={busy} onChange={e=>{setFilter(e.target.value);setConfirm(null);setError('')}}><option value="active">Active workers ({data.workers.filter(w=>!w.archivedAt).length})</option><option value="archived">Archived workers ({data.workers.filter(w=>w.archivedAt).length})</option><option value="all">All workers ({data.workers.length})</option></select></label></div>
+  <div className="worker-initial-filter"><label>First letter of name<input type="text" value={startsWith} maxLength={1} placeholder="e.g. T" onChange={event=>setStartsWith(event.target.value)} /></label>{startsWith&&<button className="text-btn" type="button" onClick={()=>setStartsWith('')}>Clear</button>}<span role="status">{rows.length} {rows.length===1?'worker':'workers'}</span></div>
   {message&&<p className="notice" role="status">{message}</p>}
   <ConfirmDialog open={!!confirm} title={(confirm?.archivedAt?'Restore ':'Archive ')+(confirm?.name||'worker')+'?'} description={confirm?.archivedAt?'This worker will be available for attendance and face scans again.':'The worker will be removed from active lists. Their attendance history, face enrollment and audit records will stay in the database. You can restore them later.'} confirmLabel={confirm?.archivedAt?'Yes, restore worker':'Yes, archive worker'} kind={confirm?.archivedAt?'restore':'archive'} busy={busy} error={error} onConfirm={()=>{if(confirm)void update(confirm)}} onCancel={()=>setConfirm(null)}/>
   {rows.length>0?<ul className="worker-name-list">
