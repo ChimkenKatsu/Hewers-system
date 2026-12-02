@@ -114,13 +114,19 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
   return json({queued:true});
  }
 
- if(action!=='in'){
+ if(action==='lunch-out'||action==='lunch-in'){
   const lunch=recordLunch(state,worker.id,action,new Date(now).toISOString(),access.email);
   if(!lunch.alreadyRecorded)await commit(ctx,lunch.state);
   return json({workerName:worker.name,recordedAt:lunch.recordedAt,alreadyRecorded:lunch.alreadyRecorded});
  }
 
  const open=state.attendance.find(record=>record.workerId===worker.id&&!record.timeOut);
+ if(action==='out'){
+  if(!open)throw Error('No open time-in found for this worker.');
+  const recorded=faceAttendance(ctx,worker.id,'out');
+  await commit(ctx,recorded.state);
+  return json({workerName:worker.name,recordedAt:recorded.attendance.timeOut});
+ }
  if(open)return json({workerName:worker.name,timeIn:open.timeIn,alreadyCheckedIn:true});
  const recorded=faceAttendance(ctx,worker.id,'in');
  await commit(ctx,recorded.state);

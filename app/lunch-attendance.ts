@@ -1,10 +1,10 @@
 import {day, type State} from './model';
 import {recordSchedule, shiftTime} from './shift-policy';
 
-export const scannerActions = {in:'Time In', 'lunch-out':'Lunch Out', 'lunch-in':'Return from Lunch'} as const;
+export const scannerActions = {in:'Time In', out:'Time Out', 'lunch-out':'Lunch Out', 'lunch-in':'Return from Lunch'} as const;
 export type ScannerAction = keyof typeof scannerActions;
 
-export function recordLunch(state:State, workerId:string, action:Exclude<ScannerAction,'in'>, now:string, actor:string, allowClosed=false){
+export function recordLunch(state:State, workerId:string, action:'lunch-out'|'lunch-in', now:string, actor:string, allowClosed=false){
  const worker=state.workers.find(item=>item.id===workerId);
  const record=state.attendance.find(item=>item.workerId===workerId&&(allowClosed||!item.timeOut)&&item.shiftKind!=='overtime'&&day(item.timeIn)===day(now));
  if(!worker||!record)throw Error('Record today’s Time In before using the lunch scanner.');

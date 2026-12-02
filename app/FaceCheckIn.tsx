@@ -203,9 +203,11 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
    {siteId&&!cameraError&&<div className="face-guide" aria-hidden="true"/>}
    {!hasPreview&&(cameraError&&!paused?<div className="camera-recovery"><TriangleAlert size={32} aria-hidden="true"/><h3>Camera unavailable</h3><p>{cameraError}</p><button className="btn" onClick={()=>setRetry(value=>value+1)}>Retry camera</button></div>:<div className="camera-placeholder" aria-hidden="true"><ScanFace size={42}/></div>)}
    <div className="kiosk-top-overlay">
-    {onBack&&<button className="text-btn kiosk-back" onClick={onBack}><ArrowLeft size={16}/>Attendance</button>}
+    <div className="kiosk-heading-row">
+     {onBack&&<button className="text-btn kiosk-back" onClick={onBack}><ArrowLeft size={16}/>Attendance</button>}
+     {siteId&&siteName&&<strong className="kiosk-site-name">{siteName}</strong>}
+    </div>
     <h2 id="hands-free-check-in-heading" tabIndex={-1}>Hands-free attendance</h2>
-    {siteId&&<p className="kiosk-camera-instruction">{siteName?siteName+' · ':''}Face the camera and hold still.</p>}
     {siteId&&<label className="select-wrap">Attendance action
      <select value={mode} disabled={active&&scanning} onChange={event=>{
       const action=event.target.value as ScannerAction;
@@ -213,7 +215,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
       setMode(action);
       setResult(null);
      }}>
-      {Object.entries(scannerActions).map(([action,label])=><option key={action} value={action}>{label}</option>)}
+      {(['in','out'] as const).map(action=><option key={action} value={action}>{scannerActions[action]}</option>)}
      </select>
     </label>}
    </div>
