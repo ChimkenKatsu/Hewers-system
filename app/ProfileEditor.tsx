@@ -48,6 +48,7 @@ export default function ProfileEditor({kind,id,initialName,workspaceId,editable=
    const body=await readApiJson<{name:string;photo:string|null;error?:string}>(response);
    if(!response.ok)throw Error(body.error||'Could not save profile.');
    setName(body.name);setPhoto(body.photo);setMessage('Profile saved.');
+   window.dispatchEvent(new CustomEvent('hewers-profile-saved',{detail:{workspaceId,kind,id,name:body.name,photo:body.photo}}));
   }catch(cause){setError(cause instanceof Error?cause.message:'Could not save profile.')}finally{setSaving(false)}
  }
  return <form className="profile-editor" onSubmit={save}>

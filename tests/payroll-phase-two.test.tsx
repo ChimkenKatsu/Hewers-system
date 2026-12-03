@@ -10,6 +10,6 @@ assert.doesNotMatch(html,/<button|<input|<select/);
 for(const [method,handler] of [['GET',GET],['POST',POST]] as const){
  const response=await handler(new Request('https://example.test/api/payroll',{method}));
  assert.equal(response.status,403);
- assert.match((await response.json()).error,/Phase 2/);
+ assert.match((await response.json() as {error:string}).error,/Phase 2/);
 }
 console.log('PASS: payroll shows a locked preview and both API methods are disabled.');
