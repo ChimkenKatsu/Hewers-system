@@ -39,6 +39,7 @@ import ProfileEditor from './ProfileEditor';
 import ProfileAvatar from './ProfileAvatar';
 import {useAccountProfileName} from './useAccountProfileName';
 import './profile-dashboard.css';
+import './welcome-profile-layout.css';
 import './account-settings-grid.css';
 import './sidebar-spacing.css';
 import './site-photo-notes.css';
