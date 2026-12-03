@@ -12,7 +12,12 @@ const enter=(at:string)=>applyOperation(state,'attendance',{workerId:'w',type:'i
 assert.equal(attendanceShift(enter('07:50').attendance[0]).lateMinutes,0);
 assert.equal(attendanceShift(enter('08:00').attendance[0]).lateMinutes,0);
 assert.equal(attendanceShift(enter('08:05').attendance[0]).lateMinutes,5);
-assert.throws(()=>enter('17:00'),/closes/);
+for(const at of ['17:00','18:30','23:00']){
+ const evening=enter(at);
+ const completed=applyOperation(evening,'attendance',{workerId:'w',type:'out'},'auditor',time('23:59'));
+ assert.equal(completed.attendance[0].timeIn,time(at));
+ assert.equal(completed.attendance[0].timeOut,time('23:59'));
+}
 state=enter('08:00');assert.equal(state.attendance[0].shiftKind,'regular');
 assert.throws(()=>checkShiftEntry(state,'w',time('09:00')),/open/);
 state=applyOperation(state,'attendance',{workerId:'w',type:'out'},'auditor',time('17:00'));

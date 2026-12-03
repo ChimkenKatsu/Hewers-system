@@ -35,7 +35,6 @@ export function validateAttendanceCorrection(state:State,record:Attendance,timeI
  if(record.lunchOut&&(day(timeIn)!==day(record.lunchOut)||Date.parse(timeIn)>=Date.parse(record.lunchOut)||(timeOut&&Date.parse(timeOut)<Date.parse(record.lunchIn||record.lunchOut))))throw Error('Keep the corrected shift times around the recorded lunch break.');
  if(record.shiftKind!=='overtime'){
   const date=day(timeIn);
-  if(Date.parse(timeIn)>=shiftTime(date,schedule.end))throw Error('Corrected regular attendance must start before the scheduled shift end ('+schedule.end+'). Evening work requires a separate approved overtime record.');
   if(state.attendance.some(a=>a.id!==record.id&&a.workerId===record.workerId&&a.shiftKind!=='overtime'&&day(a.timeIn)===date))throw Error('Regular attendance is already recorded on the corrected date. Use the existing record instead.');
   if(day(record.timeIn)!==date&&state.overtimeApprovals?.some(a=>a.workerId===record.workerId&&a.date===day(record.timeIn)&&!a.revokedAt))throw Error('Review this day’s overtime approvals before moving its regular attendance to another date.');
   return new Date(shiftTime(date,schedule.end)).toISOString();
@@ -50,8 +49,8 @@ export function checkShiftEntry(state:State,workerId:string,now:string){
  const regular=records.find(a=>a.shiftKind!=='overtime');
  const schedule=regular?recordSchedule(regular):siteSchedule(state,worker?.siteId||'');
  if(state.attendance.some(a=>a.workerId===workerId&&!a.timeOut))throw Error('This worker already has an open attendance record');
- if(!records.length&&time<shiftTime(date,schedule.end))return {kind:'regular' as const,schedule};
+ if(!records.length)return {kind:'regular' as const,schedule};
  const approval=regular?.timeOut&&state.overtimeApprovals?.find(a=>a.workerId===workerId&&a.siteId===worker?.siteId&&a.date===date&&overtimeApprovalStatus(a,time)==='Available'&&time>=Date.parse(a.approvedAt)&&time>=shiftTime(date,schedule.end)&&time<shiftTime(date,a.endTime));
- if(!approval)throw Error(records.length?'Regular attendance is already recorded today. Use a correction for an accidental checkout, or ask an administrator to approve overtime after the scheduled shift.':'Regular check-in closes at '+schedule.end+'. Ask an administrator to review attendance.');
+ if(!approval)throw Error('Regular attendance is already recorded today. Use a correction for an accidental checkout, or ask an administrator to approve overtime after the scheduled shift.');
  return {kind:'overtime' as const,approval,schedule};
 }

@@ -6,12 +6,12 @@ s.attendance=[{id:'a',workerId:'w',siteId:'s',timeIn:'2026-11-10T00:00:00Z',time
 const now='2026-11-12T12:00:00Z';
 const payload={attendanceId:'a',expectedIn:s.attendance[0].timeIn,expectedOut:s.attendance[0].timeOut,proposedIn:'2026-11-10T00:10:00Z',proposedOut:'2026-11-10T12:00:00Z',reason:'Confirmed actual attendance times'};
 const request=(state= s,p=payload)=>applyOperation(state,'attendance-correction-request',p,'Auditor',now,'requester-id');
-for(const proposedIn of ['2026-11-10T09:00:00Z','2026-11-10T10:00:00Z'])assert.throws(()=>request(s,{...payload,proposedIn}),/before the scheduled shift end/);
+for(const proposedIn of ['2026-11-10T09:00:00Z','2026-11-10T10:00:00Z'])assert.equal(request(s,{...payload,proposedIn}).attendanceCorrections?.length,1);
 const legacy=structuredClone(s);delete legacy.attendance[0].shiftKind;
-assert.throws(()=>request(legacy,{...payload,proposedIn:'2026-11-10T10:00:00Z'}),/before the scheduled shift end/);
+assert.equal(request(legacy,{...payload,proposedIn:'2026-11-10T10:00:00Z'}).attendanceCorrections?.length,1);
 const pending=request();const review={requestId:pending.attendanceCorrections![0].id,decision:'accepted'};
 const oldPending=structuredClone(pending);oldPending.attendanceCorrections![0].proposedIn='2026-11-10T10:00:00Z';
-assert.throws(()=>applyOperation(oldPending,'attendance-correction-review',review,'Admin',now,'reviewer-id'),/before the scheduled shift end/);
+assert.equal(Date.parse(applyOperation(oldPending,'attendance-correction-review',review,'Admin',now,'reviewer-id').attendance[0].timeIn),Date.parse('2026-11-10T10:00:00Z'));
 assert.equal(oldPending.attendanceCorrections![0].status,'pending');
 const accepted=applyOperation(pending,'attendance-correction-review',review,'Admin',now,'reviewer-id');
 assert.equal(accepted.attendance[0].timeOut,'2026-11-10T12:00:00.000Z','Actual late departure is preserved');
@@ -23,4 +23,4 @@ const movedAccepted=applyOperation(moved,'attendance-correction-review',{request
 assert.equal(movedAccepted.attendance[0].shiftEndAt,'2026-11-11T09:00:00.000Z');
 const concurrent=structuredClone(moved);concurrent.attendance.push({...s.attendance[0],id:'b',timeIn:'2026-11-11T10:00:00Z',timeOut:'2026-11-11T11:00:00Z'});
 assert.throws(()=>applyOperation(concurrent,'attendance-correction-review',{requestId:concurrent.attendanceCorrections![0].id,decision:'accepted'},'Admin',now,'reviewer-id'),/already recorded/);
-console.log('PASS: regular corrections enforce 5 PM cutoff and one regular session per day at request and approval, including legacy records; valid departures and corrected dates remain supported');
+console.log('PASS: evening corrections and one regular session per day, including legacy records and corrected dates');
