@@ -40,6 +40,7 @@ import ProfileAvatar from './ProfileAvatar';
 import {useAccountProfileName} from './useAccountProfileName';
 import './profile-dashboard.css';
 import './welcome-profile-layout.css';
+import './desktop-scanner-layout.css';
 import './account-settings-grid.css';
 import './sidebar-spacing.css';
 import './site-photo-notes.css';
