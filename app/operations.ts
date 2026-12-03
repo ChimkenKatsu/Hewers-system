@@ -75,11 +75,22 @@ export function applyOperation(original:State,action:string,p:any,actor:string,n
  else if(action==='material'){const name=text(p.name,'material name');const balance=num(p.balance,'opening balance',true);const siteId=site();s.materials.push({id,name,unit:text(p.unit,'unit',30),siteId,balance,minimum:num(p.minimum,'minimum stock',true)});s.movements.push({id:uid(),materialId:id,siteId,type:'Opening',quantity:balance,note:'Opening balance',created:now,actor});message='Added material: '+name;}
  else if(action==='movement'){
   const m=s.materials.find(x=>x.id===p.materialId);if(!m)throw Error('Select a valid material');
+  if(m.archivedAt)throw Error('This material is archived. Restore it before recording stock movements');
   if(!['Delivery','Issue','Return','Damage','Loss'].includes(p.type))throw Error('Invalid transaction type');
   const quantity=num(p.quantity,'quantity'),note=text(p.note,'reference or reason',500),delta=['Issue','Damage','Loss'].includes(p.type)?-quantity:quantity;
   if(m.balance+delta<0)throw Error('Insufficient stock. Available: '+m.balance+' '+m.unit);
   m.balance=Math.round((m.balance+delta)*1000)/1000;
   s.movements.push({id,materialId:m.id,siteId:m.siteId,type:p.type,quantity,note,created:now,actor});message=p.type+': '+quantity+' '+m.unit+' of '+m.name;
+ }
+ else if(['material-archive','material-restore'].includes(action)){
+  const m=s.materials.find(x=>x.id===p.materialId);if(!m)throw Error('Material not found');
+  if(action==='material-archive'){if(m.archivedAt)throw Error('Material already archived');if(s.stockReconciliations?.some(r=>r.materialId===m.id&&r.status==='pending'))throw Error('Resolve the pending stock count before archiving this material');m.archivedAt=now;m.archivedBy=actor;message='Archived material: '+m.name;}
+  else{if(!m.archivedAt)throw Error('Material is already active');delete m.archivedAt;delete m.archivedBy;message='Restored material: '+m.name;}
+ }
+ else if(['photo-archive','photo-restore'].includes(action)){
+  const photo=s.photos.find(x=>x.id===p.photoId);if(!photo)throw Error('Photo not found');
+  if(action==='photo-archive'){if(photo.archivedAt)throw Error('Photo already archived');photo.archivedAt=now;photo.archivedBy=actor;message='Archived site photo: '+photo.caption;}
+  else{if(!photo.archivedAt)throw Error('Photo is already active');delete photo.archivedAt;delete photo.archivedBy;message='Restored site photo: '+photo.caption;}
  }
  else if(action==='photo'){
   const siteId=site();if(typeof p.url!=='string'||!p.url.startsWith('/api/photos?key='))throw Error('Invalid photo upload');
@@ -88,6 +99,6 @@ export function applyOperation(original:State,action:string,p:any,actor:string,n
   s.photos.push({id,siteId,caption:text(p.caption,'caption',500),note:(p.note||'').trim(),category:text(p.category,'category',60),url:p.url,created:now,actor,transactionId:p.transactionId||''});message='Uploaded site evidence: '+p.caption;
  }
  else throw Error('Unknown operation');
- const auditSite=s.overtimeApprovals?.find(a=>a.id===p.approvalId)?.siteId||s.workerRequests?.find(r=>r.id===p.requestId)?.siteId||p.siteId||s.workers.find(w=>w.id===p.workerId)?.siteId||s.materials.find(m=>m.id===p.materialId)?.siteId;
+ const auditSite=s.overtimeApprovals?.find(a=>a.id===p.approvalId)?.siteId||s.workerRequests?.find(r=>r.id===p.requestId)?.siteId||p.siteId||s.workers.find(w=>w.id===p.workerId)?.siteId||s.materials.find(m=>m.id===p.materialId)?.siteId||s.photos.find(photo=>photo.id===p.photoId)?.siteId;
  s.audit.unshift({id:uid(),action:message,created:now,actor,siteId:auditSite,kind:action});return s;
 }

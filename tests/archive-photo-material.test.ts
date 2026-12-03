@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {emptyState} from '../app/model';
+import {applyOperation} from '../app/operations';
+import {authorize,type Access} from '../app/permissions';
+import {stockAlerts} from '../app/stock-alerts';
+import {googleRows} from '../app/google-export';
+const s=emptyState();s.sites=[{id:'s',name:'Site',location:'CDO'}];s.materials=[{id:'m',name:'Cement',siteId:'s',unit:'bags',balance:2,minimum:3}];s.movements=[{id:'mv',materialId:'m',siteId:'s',type:'Opening',quantity:2,note:'Initial',created:'2026-12-01T00:00:00Z',actor:'Admin'}];s.photos=[{id:'p',siteId:'s',caption:'Delivery',url:'/api/photos?key=one',category:'Delivery',created:'2026-12-01T00:00:00Z',actor:'Admin',transactionId:'mv'}];
+const admin:Access={owner:'o',userId:'a',email:'admin',role:'administrator',siteIds:[]},auditor:Access={...admin,role:'auditor',siteIds:['s']};
+authorize(admin,s,'material-archive',{materialId:'m'});assert.throws(()=>authorize(auditor,s,'material-archive',{materialId:'m'}),/FORBIDDEN/);assert.throws(()=>authorize(auditor,s,'photo-archive',{photoId:'p'}),/FORBIDDEN/);
+const archived=applyOperation(s,'material-archive',{materialId:'m'},'Admin','2026-12-03T01:00:00Z');assert.equal(archived.materials[0].balance,2);assert.equal(archived.movements.length,1);assert.equal(archived.audit[0].siteId,'s');assert.equal(stockAlerts(archived).length,0);assert.equal(googleRows(archived).Inventory[1][7],'Archived');
+assert.throws(()=>applyOperation(archived,'movement',{materialId:'m',type:'Issue',quantity:1,note:'Work'},'Auditor'),/archived/);
+assert.throws(()=>applyOperation(archived,'stock-count-request',{materialId:'m',countedBalance:1,expectedBalance:2,reason:'Count on site today'},'Auditor',new Date().toISOString(),'auditor-id'),/Restore/);
+const restored=applyOperation(archived,'material-restore',{materialId:'m'},'Admin');assert.equal(restored.materials[0].archivedAt,undefined);assert.equal(stockAlerts(restored).length,1);
+const photo=applyOperation(s,'photo-archive',{photoId:'p'},'Admin');assert(photo.photos[0].archivedAt);assert.equal(photo.photos[0].url,s.photos[0].url);assert.equal(photo.photos[0].transactionId,'mv');assert.equal(photo.audit[0].siteId,'s');assert.equal(applyOperation(photo,'photo-restore',{photoId:'p'},'Admin').photos[0].archivedAt,undefined);
+const pending=structuredClone(s);pending.stockReconciliations=[{id:'c',siteId:'s',materialId:'m',systemBalance:2,countedBalance:1,status:'pending',reason:'Count',created:'2026-12-01T00:00:00Z',createdBy:'Auditor'}];assert.throws(()=>applyOperation(pending,'material-archive',{materialId:'m'},'Admin'),/pending stock count/);
+console.log('PASS: archive permissions, restoration, stock history, pending counts and photo retention');

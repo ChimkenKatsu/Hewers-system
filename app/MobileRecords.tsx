@@ -28,8 +28,9 @@ export function MobileAttendanceCards({data,records,query}:{data:State;records:A
 
 export function MobileMaterialCards({data,site,query,movementsOnly,onMove,canMove}:{data:State;site:string;query:string;movementsOnly:boolean;onMove:(id:string)=>void;canMove:boolean}){
  const [materialId,setMaterialId]=useState<string|null>(null),[movementId,setMovementId]=useState<string|null>(null);
- const materials=data.materials.filter(m=>(site==='all'||m.siteId===site)&&m.name.toLowerCase().includes(query.toLowerCase()));
- const movements=data.movements.filter(m=>(site==='all'||m.siteId===site)&&materials.some(material=>material.id===m.materialId)).slice().sort((a,b)=>b.created.localeCompare(a.created));
+ const matching=data.materials.filter(m=>(site==='all'||m.siteId===site)&&m.name.toLowerCase().includes(query.toLowerCase()));
+ const materials=matching.filter(m=>!m.archivedAt);
+ const movements=data.movements.filter(m=>(site==='all'||m.siteId===site)&&matching.some(material=>material.id===m.materialId)).slice().sort((a,b)=>b.created.localeCompare(a.created));
  const material=data.materials.find(m=>m.id===materialId),movement=data.movements.find(m=>m.id===movementId);
  const materialMovements=movements.filter(m=>m.materialId===materialId);
  const showMovement=(row:Movement)=>{setMaterialId(row.materialId);setMovementId(row.id)};

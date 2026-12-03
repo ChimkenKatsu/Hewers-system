@@ -57,7 +57,7 @@ export function applyReviewOperation(original:State,action:string,p:Record<strin
   }
   message=(r.status==='accepted'?'Accepted':'Declined')+' attendance correction';
  }else if(action==='stock-count-request'){
-  const m=s.materials.find(m=>m.id===p.materialId);if(!m)throw Error('Material not found');siteId=m.siteId;
+  const m=s.materials.find(m=>m.id===p.materialId);if(!m)throw Error('Material not found');if(m.archivedAt)throw Error('Restore this material before submitting a stock count');siteId=m.siteId;
   const count=Number(p.countedBalance);if(!['string','number'].includes(typeof p.countedBalance)||String(p.countedBalance).trim()===''||!Number.isFinite(count)||count<0||count>1e9)throw Error('Enter a valid physical stock count');
   if(typeof p.expectedBalance!=='number'||m.balance!==p.expectedBalance)throw Error('CONFLICT: Stock changed while entering the count. Refresh and count again.');
   s.stockReconciliations??=[];if(s.stockReconciliations.some(r=>r.materialId===m.id&&r.status==='pending'))throw Error('A stock count for this material is already pending');
