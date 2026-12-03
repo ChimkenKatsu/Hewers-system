@@ -2,6 +2,7 @@ import {env} from 'cloudflare:workers';
 import {admin,connection,missingConfig,requireConfig,accessToken,google,db} from '../../google-server';
 import {googlePhotoLabel} from '../../google-photo-label';
 import {googleRows} from '../../google-export';
+import {googleSheetFormatRequests} from '../../google-sheet-format';
 import {usesSupabase,storedPhoto} from '../../supabase-server';
 import {json,fail,originCheck} from '../../server-access';
 export async function GET(req:Request){try{const ctx=await admin(req);const row=await connection(ctx.access.owner);let accountEmail:string|null=null;if(row){try{const token=await accessToken(row);const info=await google(token,'www.googleapis.com/drive/v3/about?fields=user(emailAddress)') as {user?:{emailAddress?:unknown}};if(typeof info.user?.emailAddress==='string')accountEmail=info.user.emailAddress}catch{/* A saved connection may be expired or temporarily unreachable. */}}return json({configured:!missingConfig().length,missing:missingConfig(),connected:!!row,accountEmail,lastSync:row?.last_sync||null,sheetUrl:row?.sheet_id?'https://docs.google.com/spreadsheets/d/'+row.sheet_id:null,folderUrl:row?.folder_id?'https://drive.google.com/drive/folders/'+row.folder_id:null});}catch(e){return fail(e)}}
@@ -24,6 +25,8 @@ export async function POST(req:Request){let owner='',lease=0;try{
  // Mirror only these three app-managed tabs. RAW prevents formula execution from names.
  await google(token,'sheets.googleapis.com/v4/spreadsheets/'+sheet+'/values:batchClear','POST',{ranges:Object.entries(rows).map(([title,values])=>title+'!A:'+String.fromCharCode(64+values[0].length))});
  await google(token,'sheets.googleapis.com/v4/spreadsheets/'+sheet+'/values:batchUpdate','POST',{valueInputOption:'RAW',data:Object.entries(rows).map(([range,values])=>({range:range+'!A1',values}))});
+ const sheetIds=Object.fromEntries(Object.keys(rows).map((title,i)=>[title,tabs.find(tab=>tab.title===title)?.sheetId??100+i]));
+ await google(token,'sheets.googleapis.com/v4/spreadsheets/'+sheet+':batchUpdate','POST',{requests:googleSheetFormatRequests(rows,sheetIds)});
  let uploaded=0,relabeled=0,pending=0;
  for(const photo of ctx.state.photos){
   const q="trashed = false and '"+folder+"' in parents and appProperties has { key='hewersPhoto' and value='"+photo.id.replace(/['\\]/g,'')+"' }";
