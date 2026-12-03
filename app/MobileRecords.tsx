@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useId,useRef,useState,type ReactNode} from 'react';
-import {ArrowLeft,CheckCircle2,ChevronRight,Clock,LogOut,Package} from 'lucide-react';
+import {ArrowLeft,Check,CheckCircle2,ChevronRight,Clock,LogOut,Package} from 'lucide-react';
+import type {BulkArchive} from './useBulkArchive';
 import type {Attendance,Movement,State} from './model';
 import {attendanceHours} from './shift-policy';
 
@@ -26,7 +27,7 @@ export function MobileAttendanceCards({data,records,query}:{data:State;records:A
  </div>;
 }
 
-export function MobileMaterialCards({data,site,query,movementsOnly,onMove,canMove}:{data:State;site:string;query:string;movementsOnly:boolean;onMove:(id:string)=>void;canMove:boolean}){
+export function MobileMaterialCards({data,site,query,movementsOnly,onMove,canMove,archive}:{data:State;site:string;query:string;movementsOnly:boolean;onMove:(id:string)=>void;canMove:boolean;archive?:BulkArchive}){
  const [materialId,setMaterialId]=useState<string|null>(null),[movementId,setMovementId]=useState<string|null>(null);
  const matching=data.materials.filter(m=>(site==='all'||m.siteId===site)&&m.name.toLowerCase().includes(query.toLowerCase()));
  const materials=matching.filter(m=>!m.archivedAt);
@@ -36,8 +37,9 @@ export function MobileMaterialCards({data,site,query,movementsOnly,onMove,canMov
  const showMovement=(row:Movement)=>{setMaterialId(row.materialId);setMovementId(row.id)};
  const movementLine=(row:Movement)=>{const item=data.materials.find(m=>m.id===row.materialId);const subtract=['Issue','Damage','Loss'].includes(row.type);const delta=row.adjustmentDelta??(subtract?-row.quantity:row.quantity);return <><span className={delta<0?'detail-gold':'detail-success'}>{row.type.toUpperCase()} {delta>0?'+':''}{delta} {item?.unit}</span><small>{date(row.created)} | {time(row.created)}</small></>};
  return <div className="mobile-record-list mobile-inventory-list" aria-label={movementsOnly?'Material movements':'Materials'}><h2>{movementsOnly?'Recent movements':'Materials in stock'}</h2>
-  {movementsOnly?movements.map(row=><button key={row.id} className="mobile-material-card" onClick={()=>showMovement(row)}><span><strong>{data.materials.find(m=>m.id===row.materialId)?.name||'Unknown material'}</strong><span className="mobile-movement-line">{movementLine(row)}</span></span><ChevronRight size={22}/></button>):materials.map(item=>{const latest=movements.find(m=>m.materialId===item.id);return <button key={item.id} className="mobile-material-card" onClick={()=>{setMaterialId(item.id);setMovementId(null)}}><span><strong>{item.name} | {item.balance} {item.unit}</strong><small className={item.balance<=item.minimum?'detail-gold':''}>{item.balance<=item.minimum?'Low stock':'In stock'}</small>{latest&&<span className="mobile-movement-line">{movementLine(latest)}</span>}</span><ChevronRight size={22}/></button>})}
+  {movementsOnly?movements.map(row=><button key={row.id} className="mobile-material-card" onClick={()=>showMovement(row)}><span><strong>{data.materials.find(m=>m.id===row.materialId)?.name||'Unknown material'}</strong><span className="mobile-movement-line">{movementLine(row)}</span></span><ChevronRight size={22}/></button>):materials.map(item=>{const latest=movements.find(m=>m.materialId===item.id),selected=!!archive?.selected.includes(item.id);return <button key={item.id} className="mobile-material-card" disabled={archive?.busy} aria-pressed={archive?.selecting?selected:undefined} onClick={()=>{if(archive?.selecting){archive.toggle(item.id);return}setMaterialId(item.id);setMovementId(null)}}>{archive?.selecting&&<span className={'bulk-card-check '+(selected?'selected':'')} aria-hidden="true"><Check size={15}/></span>}<span><strong>{item.name} | {item.balance} {item.unit}</strong><small className={item.balance<=item.minimum?'detail-gold':''}>{item.balance<=item.minimum?'Low stock':'In stock'}</small>{latest&&<span className="mobile-movement-line">{movementLine(latest)}</span>}</span>{!archive?.selecting&&<ChevronRight size={22}/>}</button>})}
   {!(movementsOnly?movements:materials).length&&<p className="mobile-record-empty">No records match this site and search.</p>}
   {material&&<RecordDetails title={movement?'Movement details':'Material profile'} onClose={()=>{setMaterialId(null);setMovementId(null)}}><div className="mobile-material-detail"><Package size={48}/><h3>{material.name}</h3><p>{data.sites.find(s=>s.id===material.siteId)?.name}</p><small>Current stock</small><strong>{material.balance} {material.unit}</strong></div>{movement?<><div className="mobile-detail-fact"><div className="mobile-movement-line">{movementLine(movement)}</div></div><div className="mobile-detail-notes"><h4>Notes</h4><p>{movement.note||'No notes recorded.'}</p></div>{data.photos.filter(photo=>photo.transactionId===movement.id).map(photo=><figure className="mobile-movement-photo" key={photo.id}><img src={photo.url} alt={photo.caption}/><figcaption>{photo.caption} · {time(photo.created)}</figcaption></figure>)}</>:<><h4 className="mobile-detail-section-title">Recent movements</h4>{materialMovements.map(row=><button className="mobile-material-card" key={row.id} onClick={()=>setMovementId(row.id)}><span className="mobile-movement-line">{movementLine(row)}</span><ChevronRight size={20}/></button>)}{!materialMovements.length&&<p className="mobile-record-empty">No movements recorded yet.</p>}{canMove&&<button className="btn" onClick={()=>{setMaterialId(null);onMove(material.id)}}>Update Material Inventory</button>}</>}</RecordDetails>}
  </div>;
 }
+

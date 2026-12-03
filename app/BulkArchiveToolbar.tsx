@@ -1,0 +1,5 @@
+'use client';
+import {Archive,Check} from 'lucide-react';
+import type {BulkArchive} from './useBulkArchive';
+import './bulk-archive.css';
+export default function BulkArchiveToolbar({archive,kind}:{archive:BulkArchive;kind:'photo'|'material'}){return <div className="bulk-archive-toolbar"><div className="bulk-archive-actions">{archive.selecting?<><button type="button" className="btn" disabled={archive.busy||!archive.selected.length} onClick={()=>void archive.archive()}><Archive size={16}/> {archive.busy?'Archiving…':'Archive selected ('+archive.selected.length+')'}</button><button type="button" className="btn secondary" disabled={archive.busy} onClick={archive.cancel}>Cancel</button><span className="bulk-archive-hint"><Check size={15}/> Select the {kind==='photo'?'photos':'materials'} to archive</span></>:<button type="button" className="btn secondary" onClick={archive.start}><Archive size={16}/> Archive {kind==='photo'?'photos':'materials'}</button>}</div>{archive.message&&<p role="status">{archive.message}</p>}{archive.error&&<p role="alert" className="error">{archive.error}</p>}</div>}
