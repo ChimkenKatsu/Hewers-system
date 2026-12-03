@@ -8,7 +8,18 @@ async function admin(req:Request){const ctx=await context(req);if(ctx.access.rol
 const password=()=>Array.from(crypto.getRandomValues(new Uint8Array(20)),x=>x.toString(16).padStart(2,'0')).join('');
 export async function GET(req:Request){try{const ctx=await admin(req);const rows=await env.DB!.prepare('SELECT id,username,name,role,site_ids,active,must_change_password FROM auth_user WHERE workspace_id=? ORDER BY username').bind(ctx.access.owner).all<TeamAccount>();return json({warning:await teamSyncWarning(ctx.access.owner),accounts:rows.results.map(r=>({...r,siteIds:JSON.parse(r.site_ids)}))});}catch(e){return fail(e)}}
 export async function POST(req:Request){try{
- originCheck(req);if(Number(req.headers.get('content-length'))>16384)throw Error('Request too large');const ctx=await admin(req);const p=await req.json() as {action:string;id?:string;siteIds?:string[]};const db=env.DB!;
+ originCheck(req);if(Number(req.headers.get('content-length'))>16384)throw Error('Request too large');const ctx=await admin(req);const p=await req.json() as {action:string;id?:string;siteIds?:string[];username?:unknown};const db=env.DB!;
+ if(p.action==='create-auditor'){
+  const username=typeof p.username==='string'?p.username.trim().toLowerCase():'';
+  if(!/^[a-z0-9_]{3,30}$/.test(username))throw Error('Use 3–30 letters, numbers or underscores for the username');
+  if(!Array.isArray(p.siteIds)||!p.siteIds.length||p.siteIds.length>ctx.state.sites.length||p.siteIds.some(id=>typeof id!=='string'||!ctx.state.sites.some(site=>site.id===id)))throw Error('Select at least one valid site for the auditor');
+  const id=crypto.randomUUID(),secret=password(),hash=await hashPassword(secret),now=Date.now(),sites=JSON.stringify([...new Set(p.siteIds)]);
+  try{await db.batch([
+   db.prepare('INSERT INTO auth_user(id,name,email,created_at,updated_at,username,display_username,workspace_id,role,site_ids) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(id,username,'auditor-'+id+'@hewers.invalid',now,now,username,username,ctx.access.owner,'auditor',sites),
+   db.prepare('INSERT INTO auth_account(id,account_id,provider_id,user_id,password,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').bind(crypto.randomUUID(),id,'credential',id,hash,now,now)
+  ])}catch(e){if(String(e).includes('UNIQUE'))throw Error('CONFLICT: This username is already taken');throw e;}
+  return json({warning:await teamSyncWarning(ctx.access.owner),credentials:[{username,password:secret,role:'auditor'}],message:'Auditor created. Save the temporary password now; it is shown only once.'});
+ }
  if(p.action==='provision'){
   if(!p.siteIds?.length||p.siteIds.some(id=>!ctx.state.sites.some(s=>s.id===id)))throw Error('Select the auditor’s assigned construction sites');
   const credentials:{username:string;password:string;role:string}[]=[],statements:D1PreparedStatement[]=[];
