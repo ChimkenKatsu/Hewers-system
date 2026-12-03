@@ -84,7 +84,8 @@ export function applyOperation(original:State,action:string,p:any,actor:string,n
  else if(action==='photo'){
   const siteId=site();if(typeof p.url!=='string'||!p.url.startsWith('/api/photos?key='))throw Error('Invalid photo upload');
   if(p.transactionId&&!s.movements.some(x=>x.id===p.transactionId&&x.siteId===siteId))throw Error('Transaction must belong to the selected site');
-  s.photos.push({id,siteId,caption:text(p.caption,'caption',500),category:text(p.category,'category',60),url:p.url,created:now,actor,transactionId:p.transactionId||''});message='Uploaded site evidence: '+p.caption;
+  if(p.note!==undefined&&(typeof p.note!=='string'||p.note.length>1000))throw Error('Photo note must be 1,000 characters or less');
+  s.photos.push({id,siteId,caption:text(p.caption,'caption',500),note:(p.note||'').trim(),category:text(p.category,'category',60),url:p.url,created:now,actor,transactionId:p.transactionId||''});message='Uploaded site evidence: '+p.caption;
  }
  else throw Error('Unknown operation');
  const auditSite=s.overtimeApprovals?.find(a=>a.id===p.approvalId)?.siteId||s.workerRequests?.find(r=>r.id===p.requestId)?.siteId||p.siteId||s.workers.find(w=>w.id===p.workerId)?.siteId||s.materials.find(m=>m.id===p.materialId)?.siteId;

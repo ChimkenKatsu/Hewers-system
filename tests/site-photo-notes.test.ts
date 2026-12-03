@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {emptyState} from '../app/model';
+import {applyOperation} from '../app/operations';
+const state=emptyState();state.sites=[{id:'site',name:'Site',location:'CDO'}];
+const payload={siteId:'site',caption:'Delivery',category:'Delivery',url:'/api/photos?key=test',transactionId:''};
+const save=(note?:unknown)=>applyOperation(state,'photo',{...payload,...(note===undefined?{}:{note})},'Tester');
+assert.equal(save('  Concrete arrived\nStacked near gate  ').photos[0].note,'Concrete arrived\nStacked near gate');
+assert.equal(save().photos[0].note,'');
+assert.throws(()=>save('x'.repeat(1001)),/1,000/);
+assert.throws(()=>save({text:'invalid'}),/1,000/);
+assert.equal(state.photos.length,0,'Original state is not mutated');
+console.log('PASS: photo notes save, accept older clients and reject invalid values');
