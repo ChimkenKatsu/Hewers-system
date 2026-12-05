@@ -1,0 +1,18 @@
+'use client';
+import type {Dispatch,SetStateAction} from 'react';
+import type {Material} from './model';
+import {stockDelta,subtractTypes} from './stock-movement-display';
+import './stock-movement-controls.css';
+
+export default function StockMovementFields({materials,form,setForm,busy}:{materials:Material[];form:any;setForm:Dispatch<SetStateAction<any>>;busy:boolean}){
+ const material=materials.find(item=>item.id===form.materialId),quantity=Number(form.quantity),chosen=!!form.type,removing=subtractTypes.includes(form.type);
+ const change=Number.isFinite(quantity)&&quantity>0&&chosen?stockDelta(form.type,quantity):0;
+ const next=material?Math.round((material.balance+change)*1000)/1000:null;
+ return <><label>Material<select required value={form.materialId||''} disabled={busy} onChange={event=>setForm((old:any)=>({...old,materialId:event.target.value}))}><option value="">Select a material</option>{materials.map(item=><option key={item.id} value={item.id}>{item.name} · {item.balance} {item.unit} available</option>)}</select></label>
+  <fieldset className="stock-direction" disabled={busy}><legend>What happened to the stock?</legend><div className="stock-direction-choices"><button type="button" aria-pressed={chosen&&!removing} onClick={()=>setForm((old:any)=>({...old,type:'Delivery'}))}><span className="stock-direction-icon plus">+</span><span><strong>Add stock</strong><small>Delivery or return</small></span></button><button type="button" aria-pressed={chosen&&removing} onClick={()=>setForm((old:any)=>({...old,type:'Issue'}))}><span className="stock-direction-icon minus">−</span><span><strong>Use / remove stock</strong><small>Used, damaged, or lost</small></span></button></div></fieldset>
+  {chosen&&<label>Type of change<select value={form.type} disabled={busy} onChange={event=>setForm((old:any)=>({...old,type:event.target.value}))}>{(removing?[['Issue','Used / issued'],['Damage','Damaged'],['Loss','Lost']]:[['Delivery','Delivery'],['Return','Returned']]).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>}
+  <div className="quantity-field"><label htmlFor="movement-quantity">Quantity {chosen?(removing?'to remove':'to add'):''}</label><div className="quantity-stepper" role="group" aria-label="Stock movement quantity"><button type="button" aria-label="Decrease quantity" disabled={busy||Number(form.quantity||1)<=1} onClick={()=>setForm((old:any)=>({...old,quantity:Math.max(1,Math.round(((Number(old.quantity)||1)-1)*1000)/1000)}))}>−</button><input id="movement-quantity" type="number" inputMode="decimal" required min="0.001" step="0.001" disabled={busy} value={form.quantity??1} onChange={event=>setForm((old:any)=>({...old,quantity:event.target.value}))}/><button type="button" aria-label="Increase quantity" disabled={busy} onClick={()=>setForm((old:any)=>({...old,quantity:Math.round(((Number(old.quantity)||0)+1)*1000)/1000}))}>+</button></div></div>
+  {material&&chosen&&quantity>0&&<div className={'stock-change-preview'+(next!==null&&next<0?' insufficient':'')} role="status"><span>Current stock: <strong>{material.balance} {material.unit}</strong></span><span>{removing?'−':'+'} {quantity} {material.unit}</span><span>{next!==null&&next<0?'Not enough stock':'After saving: '+next+' '+material.unit}</span></div>}
+  <label>Reference / purpose / reason<input required maxLength={500} value={form.note||''} disabled={busy} onChange={event=>setForm((old:any)=>({...old,note:event.target.value}))} placeholder="e.g. Used for foundation"/></label><p className="fineprint">The stock balance changes when you save. Every update stays in the movement history.</p>
+ </>;
+}
