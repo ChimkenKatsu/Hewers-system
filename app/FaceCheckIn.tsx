@@ -89,7 +89,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
   async function scan(action:ScannerAction){
    const started=Date.now();
    const challengeRequest=post<Challenge>({action:'kiosk-challenge',mode:action}).then(value=>({value}),error=>({error}));
-   const {frames,samples}=await captureSequence(player!,[],started,setMessage,alive);
+   const {frames,samples,photo}=await captureSequence(player!,[],started,setMessage,alive,action==='in'&&navigator.onLine);
    if(!alive())return;
    const occurredAt=new Date(started+frames[0].elapsed).toISOString();
    const pairedFrames=frames.map(frame=>({...frame,elapsed:frame.elapsed-frames[0].elapsed}));
@@ -100,7 +100,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
     if(motion.actions.length)throw Error('The scanner requires an updated capture mode.');
     if(!alive())return;
     setMessage('Matching face · '+scannerActions[action]+'…');
-    const entry=await post<ScanResult>({action:'kiosk-submit',mode:action,challenge,model:FACE_MODEL,samples,motion:{token:motion.token,frames:pairedFrames}});
+    const entry=await post<ScanResult>({action:'kiosk-submit',mode:action,challenge,model:FACE_MODEL,samples,photo,motion:{token:motion.token,frames:pairedFrames}});
     const recordedAt=entry.recordedAt??entry.timeIn;
     if(alive()&&recordedAt)setResult({kind:'matched',worker:entry.workerName,text:scannerActions[action]+(entry.alreadyRecorded||entry.alreadyCheckedIn?' already recorded':' recorded')+' · '+time.format(new Date(recordedAt))+' PHT'});
    }catch(error){
@@ -233,3 +233,4 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
   <OfflineFaceReview scans={offline.review}/>
  </section>;
 }
+

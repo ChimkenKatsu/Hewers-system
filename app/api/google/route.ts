@@ -1,3 +1,4 @@
+import {attendancePhotoLink} from '../../attendance-photo';
 import {env} from 'cloudflare:workers';
 import {admin,connection,missingConfig,requireConfig,accessToken,google,db} from '../../google-server';
 import {googlePhotoLabel} from '../../google-photo-label';
@@ -5,6 +6,7 @@ import {googleRows} from '../../google-export';
 import {googleSheetFormatRequests} from '../../google-sheet-format';
 import {usesSupabase,storedPhoto} from '../../supabase-server';
 import {json,fail,originCheck} from '../../server-access';
+function sheetColumn(count:number){let name='';while(count>0){count--; name=String.fromCharCode(65+count%26)+name;count=Math.floor(count/26)}return name}
 export async function GET(req:Request){try{const ctx=await admin(req);const row=await connection(ctx.access.owner);let accountEmail:string|null=null;if(row){try{const token=await accessToken(row);const info=await google(token,'www.googleapis.com/drive/v3/about?fields=user(emailAddress)') as {user?:{emailAddress?:unknown}};if(typeof info.user?.emailAddress==='string')accountEmail=info.user.emailAddress}catch{/* A saved connection may be expired or temporarily unreachable. */}}return json({configured:!missingConfig().length,missing:missingConfig(),connected:!!row,accountEmail,lastSync:row?.last_sync||null,sheetUrl:row?.sheet_id?'https://docs.google.com/spreadsheets/d/'+row.sheet_id:null,folderUrl:row?.folder_id?'https://drive.google.com/drive/folders/'+row.folder_id:null});}catch(e){return fail(e)}}
 export async function POST(req:Request){let owner='',lease=0;try{
  originCheck(req);const ctx=await admin(req);owner=ctx.access.owner;const {action}=await req.json() as {action:string};if(!['sync','disconnect'].includes(action))throw Error('Invalid Google action');requireConfig();
@@ -18,12 +20,12 @@ export async function POST(req:Request){let owner='',lease=0;try{
  await store.prepare('UPDATE google_connections SET folder_id=? WHERE owner=?').bind(folder,owner).run();
  let sheet=row.sheet_id||await find('sheet');if(!sheet){const r=await google(token,'www.googleapis.com/drive/v3/files','POST',{name:'Hewers — attendance and inventory',mimeType:'application/vnd.google-apps.spreadsheet',parents:[folder],appProperties:{hewersOwner:owner,hewersKind:'sheet'}});sheet=r.id as string;}
  await store.prepare('UPDATE google_connections SET sheet_id=? WHERE owner=?').bind(sheet,owner).run();
- const rows=googleRows(ctx.state),metadata=await google(token,'sheets.googleapis.com/v4/spreadsheets/'+sheet+'?fields=sheets(properties)');
+ const rows=googleRows(ctx.state); const links=new Map(ctx.state.attendance.map(record=>[record.id,attendancePhotoLink(record,owner,'https://hewers-system.vercel.app')])); rows.Attendance=rows.Attendance.map((record,index)=>[...record,index===0?'Time-in photo link':links.get(String(record[0]))||'']); const metadata=await google(token,'sheets.googleapis.com/v4/spreadsheets/'+sheet+'?fields=sheets(properties)');
  const tabs=(metadata.sheets as {properties:{sheetId:number;title:string;gridProperties?:{rowCount:number;columnCount?:number}}}[]).map(s=>s.properties);
  const requests=Object.entries(rows).map(([title,values],i)=>{const tab=tabs.find(t=>t.title===title),columnCount=values[0].length;return tab?{updateSheetProperties:{properties:{sheetId:tab.sheetId,gridProperties:{rowCount:Math.max(values.length,tab.gridProperties?.rowCount||1000),columnCount:Math.max(columnCount,tab.gridProperties?.columnCount||26)}},fields:'gridProperties.rowCount,gridProperties.columnCount'}}:{addSheet:{properties:{title,sheetId:100+i,gridProperties:{rowCount:Math.max(values.length,1000),columnCount,frozenRowCount:1}}}};});
  await google(token,'sheets.googleapis.com/v4/spreadsheets/'+sheet+':batchUpdate','POST',{requests});
  // Mirror only these three app-managed tabs. RAW prevents formula execution from names.
- await google(token,'sheets.googleapis.com/v4/spreadsheets/'+sheet+'/values:batchClear','POST',{ranges:Object.entries(rows).map(([title,values])=>title+'!A:'+String.fromCharCode(64+values[0].length))});
+ await google(token,'sheets.googleapis.com/v4/spreadsheets/'+sheet+'/values:batchClear','POST',{ranges:Object.entries(rows).map(([title,values])=>title+'!A:'+sheetColumn(values[0].length))});
  await google(token,'sheets.googleapis.com/v4/spreadsheets/'+sheet+'/values:batchUpdate','POST',{valueInputOption:'RAW',data:Object.entries(rows).map(([range,values])=>({range:range+'!A1',values}))});
  const sheetIds=Object.fromEntries(Object.keys(rows).map((title,i)=>[title,tabs.find(tab=>tab.title===title)?.sheetId??100+i]));
  await google(token,'sheets.googleapis.com/v4/spreadsheets/'+sheet+':batchUpdate','POST',{requests:googleSheetFormatRequests(rows,sheetIds)});
@@ -43,3 +45,4 @@ export async function POST(req:Request){let owner='',lease=0;try{
  if(!pending)await store.prepare('UPDATE google_connections SET last_sync=? WHERE owner=?').bind(new Date().toISOString(),owner).run();
  return json({ok:true,pending,message:pending?'Reports updated; '+uploaded+' photos uploaded. Click Sync now to continue the remaining '+pending+' photos.':'Attendance, inventory, and site photos are synced.'+(relabeled?' '+relabeled+' existing photo labels updated.':'')});
 }catch(e){return fail(e)}finally{if(owner&&lease)await (await db()).prepare('UPDATE google_connections SET lease=0 WHERE owner=? AND lease=?').bind(owner,lease).run();}}
+

@@ -2,7 +2,7 @@ import type {MotionAction,MotionFrame} from './face-motion';
 import {validatePair} from './face-math';
 import {scanReason} from './scan-reasons';
 import {checkFaceQuality} from './face-quality';
-// Camera frames stay in the browser. Only numerical descriptors go to this site's protected API.
+// Camera frames remain local except when a time-in photo is explicitly captured for attendance.
 let ready:Promise<any>|null=null;
 export function loadFaceEngine():Promise<any>{
  if(ready)return ready;
@@ -36,6 +36,7 @@ async function observe(video:HTMLVideoElement,frontal=true){
  const dist=(a:{x:number;y:number},b:{x:number;y:number})=>Math.hypot(a.x-b.x,a.y-b.y);
  const ear=(e:{x:number;y:number}[])=>(dist(e[1],e[5])+dist(e[2],e[4]))/(2*dist(e[0],e[3]));
  return {eyeRatio:(ear(eyes)+ear(right))/2,yaw:(tip.x-(l.x+r.x)/2)/span,
+  photo:()=>{const canvas=document.createElement('canvas');canvas.width=200;canvas.height=200;const c=canvas.getContext('2d');if(!c)throw Error('Unable to capture attendance photo');const side=Math.max(width,height)*1.35;const x=Math.max(0,Math.min(frame.width-side,left+width/2-side/2)),y=Math.max(0,Math.min(frame.height-side,top+height/2-side/2));c.drawImage(frame,x,y,Math.min(side,frame.width),Math.min(side,frame.height),0,0,200,200);return canvas.toDataURL('image/jpeg',0.75)},
   // Match the library's existing Dlib-aligned crop exactly. Only accepted frames
   // run the recognition network; polling frames still detect every visible face.
   describe:async()=>{const [aligned]=await api.extractFaces(frame,[face.landmarks.align(null,{useDlibAlignment:true})]);return Array.from(await api.computeFaceDescriptor(aligned)) as number[];}};
@@ -75,15 +76,15 @@ export async function captureMotion(video:HTMLVideoElement,actions:MotionAction[
  }
  return evidence;
 }
-export async function captureSequence(video:HTMLVideoElement,actions:MotionAction[],started:number,onPrompt:(s:string)=>void,alive:()=>boolean){
- const frames=actions.length===0?await captureStationary(video,started,onPrompt,alive):await captureMotion(video,actions,started,onPrompt,alive);
+export async function captureSequence(video:HTMLVideoElement,actions:MotionAction[],started:number,onPrompt:(s:string)=>void,alive:()=>boolean,capturePhoto=false){
+ const photos:string[]=[];const frames=actions.length===0?await captureStationary(video,started,onPrompt,alive,capturePhoto?photos:undefined):await captureMotion(video,actions,started,onPrompt,alive);
  // The first and last motion frames already face forward.
  // Reuse these independent captures instead of running recognition twice more.
  const samples=[frames[0].descriptor,frames[frames.length-1].descriptor];
- return {frames,samples};
+ return {frames,samples,photo:photos.at(-1)};
 }
 
-async function captureStationary(video:HTMLVideoElement,started:number,onPrompt:(message:string)=>void,alive:()=>boolean){
+async function captureStationary(video:HTMLVideoElement,started:number,onPrompt:(message:string)=>void,alive:()=>boolean,photos?:string[]){
  const frames:MotionFrame[]=[];const deadline=Date.now()+10000;let hint='';
  while(frames.length<2){
   if(!alive())throw Error('Camera check cancelled');
@@ -95,6 +96,7 @@ async function captureStationary(video:HTMLVideoElement,started:number,onPrompt:
     const observed=await observe(video);
     const elapsed=Date.now()-started;
     const descriptor=await observed.describe();
+    if(photos){photos.length=0;photos.push(observed.photo());}
     return {elapsed,eyeRatio:observed.eyeRatio,yaw:observed.yaw,descriptor};
    });
    if(!alive())throw Error('Camera check cancelled');
@@ -123,3 +125,5 @@ async function captureStationary(video:HTMLVideoElement,started:number,onPrompt:
  }
  return frames;
 }
+
+

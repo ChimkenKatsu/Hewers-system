@@ -41,3 +41,10 @@ for(const kind of ['Inventory','Movements'] as const){
  }
 }
 console.log('PASS: fractional inventory and negative stock adjustments retain three-decimal display precision on both Excel worksheets.');
+const pixel='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aS8AAAAASUVORK5CYII=';
+const withPhoto=createReportWorkbook('Attendance',rows.Attendance,'Example site','2026-11-07',new Date('2026-11-07T09:00:00Z'),{a:pixel});
+const reloaded=new ExcelJS.Workbook();await reloaded.xlsx.load(await withPhoto.xlsx.writeBuffer());
+assert.equal(reloaded.getWorksheet('Attendance')!.getImages().length,1);
+assert.equal(reloaded.getWorksheet('Record details')!.getImages().length,1);
+assert.equal(reloaded.getWorksheet('Attendance')!.getRow(6).height,64);
+console.log('PASS: time-in image embedded in both printable Excel worksheets');

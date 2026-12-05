@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import {payrollColumns,type PayrollRow} from './payroll';
 import {reportColumns,reportDescriptions,type ReportKind} from './report-layout';
 
-export function createReportWorkbook(kind:ReportKind,rows:(string|number)[][],site:string,date:string,generatedAt=new Date()){
+export function createReportWorkbook(kind:ReportKind,rows:(string|number)[][],site:string,date:string,generatedAt=new Date(),attendancePhotos:Record<string,string>={}){
  const workbook=new ExcelJS.Workbook();workbook.creator='Hewers Manpower Services';workbook.created=generatedAt;
  const snapshot=generatedAt.toLocaleString('en-PH',{timeZone:'Asia/Manila'});
  for(const detailed of [false,true]){
@@ -20,15 +20,24 @@ export function createReportWorkbook(kind:ReportKind,rows:(string|number)[][],si
    row.eachCell({includeEmpty:true},cell=>{cell.font={name:'Calibri',size:11,color:{argb:'FF17364D'}};cell.alignment={vertical:'top',wrapText:true};cell.border={bottom:{style:'hair',color:{argb:'FFDCE5EE'}}};if(n%2===1)cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0F5FA'}};if(typeof cell.value==='number')cell.numFmt='0.###'});
    const maxLines=Math.max(...indexes.map((i,c)=>Math.ceil(String(source[i]??'').length/Math.max(10,(sheet.getColumn(c+1).width||25)-3))));row.height=Math.min(180,Math.max(30,maxLines*16));
   }
-  sheet.autoFilter={from:{row:5,column:1},to:{row:Math.max(5,rows.length+4),column:indexes.length}};
+  if(kind==='Attendance'&&Object.keys(attendancePhotos).length){
+   const column=indexes.length+1;sheet.getColumn(column).width=16;const header=sheet.getCell(5,column);header.value='Time-in photo';header.font={bold:true,color:{argb:'FF082C45'},size:11};header.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF5B800'}};
+   for(const [i,source] of rows.slice(1).entries()){
+    const image=attendancePhotos[String(source[0])];if(!image||!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(image))continue;
+    const imageId=workbook.addImage({base64:image,extension:image.startsWith('data:image/png')?'png':'jpeg'});
+    sheet.getRow(i+6).height=Math.max(sheet.getRow(i+6).height||0,64);
+    sheet.addImage(imageId,{tl:{col:column-1+0.08,row:i+5+0.08},ext:{width:75,height:75},editAs:'oneCell'});
+   }
+  }
+  sheet.autoFilter={from:{row:5,column:1},to:{row:Math.max(5,rows.length+4),column:indexes.length+(kind==='Attendance'&&Object.keys(attendancePhotos).length?1:0)}};
   sheet.headerFooter={oddFooter:'&LHewers · Philippine Time (UTC+8)&RPage &P of &N'};
  }
  return workbook;
 }
 
-export async function downloadReportExcel(kind:ReportKind,rows:(string|number)[][],site:string,date:string){
+export async function downloadReportExcel(kind:ReportKind,rows:(string|number)[][],site:string,date:string,photos:Record<string,string>={}){
  if('HewersDownloads' in window)throw Error('For formatted Excel, open Hewers in your browser. CSV downloads are available in this app.');
- await downloadWorkbook(createReportWorkbook(kind,rows,site,date),'Hewers-'+kind+'-'+date+'.xlsx');
+ await downloadWorkbook(createReportWorkbook(kind,rows,site,date,new Date(),photos),'Hewers-'+kind+'-'+date+'.xlsx');
 }
 
 export function createPayrollWorkbook(rows:PayrollRow[]){
@@ -75,3 +84,5 @@ export async function downloadWorkbook(workbook:ExcelJS.Workbook,filename:string
  const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
  const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
+
+

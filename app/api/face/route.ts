@@ -1,3 +1,4 @@
+import {commitTimeInPhoto} from '../../attendance-photo-server';
 import {checkShiftEntry} from '../../shift-policy';
 import {recordDiagnostic,diagnosticId} from '../../scan-diagnostics-server';
 import {scanReason} from '../../scan-reasons';
@@ -129,7 +130,7 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
  }
  if(open)return json({workerName:worker.name,timeIn:open.timeIn,alreadyCheckedIn:true});
  const recorded=faceAttendance(ctx,worker.id,'in');
- await commit(ctx,recorded.state);
+ await commitTimeInPhoto(ctx,recorded.state,recorded.attendance,p.photo);
  return json({workerName:worker.name,timeIn:recorded.attendance.timeIn,alreadyCheckedIn:false});
 }
 export async function GET(req:Request){try{
@@ -178,7 +179,8 @@ export async function POST(req:Request){
 
  if(!template)throw Error('This worker has not been enrolled');
  if(!matches(samples,JSON.parse(template.descriptor)))return finish(json({code:'mismatch',error:'Face did not match the selected worker. No attendance was recorded.'},422),'rejected','mismatch');
- const {state}=faceAttendance(ctx,p.workerId,purpose);
- return finish(json({...await commit(ctx,state),ok:true,message:'Face matched · attendance recorded as a pilot entry'}),'matched','none');
+ const {state,attendance}=faceAttendance(ctx,p.workerId,purpose);
+ return finish(json({...(purpose==='in'?await commitTimeInPhoto(ctx,state,attendance,p.photo):await commit(ctx,state)),ok:true,message:'Face matched · attendance recorded as a pilot entry'}),'matched','none');
 }catch(e){return finish(fail(e),'error',scanReason(e))}}
+
 

@@ -6,7 +6,7 @@ import {captureDescriptor,captureMotion,captureSequence,inspectCapture,loadFaceE
 let detections=0,descriptions=0,aligned=0,canvases=0,frameVersion=0;
 const descriptor=Array(128).fill(.1);
 const alternateDescriptor=Array(128).fill(.14);
-let queuedDescriptors:number[][]=[];
+let queuedDescriptors:number[][]=[];let lastMatchedFrame=0;
 const eye=(x:number,ratio:number)=>[{x:x-10,y:100},{x:x-5,y:100-ratio*10},{x:x+5,y:100-ratio*10},{x:x+10,y:100},{x:x+5,y:100+ratio*10},{x:x-5,y:100+ratio*10}];
 let prompt='',mode='normal';
 const api={tf:{setBackend:async()=>true,ready:async()=>{}},nets:Object.fromEntries(['ssdMobilenetv1','faceLandmark68Net','faceRecognitionNet'].map(n=>[n,{loadFromUri:async()=>{},detectLandmarks:async()=>{}}])),SsdMobilenetv1Options:class{},
@@ -17,11 +17,11 @@ const api={tf:{setBackend:async()=>true,ready:async()=>{}},nets:Object.fromEntri
   const yaw=active&&prompt.includes('LEFT')?.3:0;
   return [{detection:{box:{x:40,y:40,width:220,height:220}},landmarks:{getLeftEye:()=>eye(100,ratio),getRightEye:()=>eye(160,ratio),getNose:()=>[{}, {}, {}, {x:130+yaw*60,y:130}],align:(_n:unknown,options:{useDlibAlignment:boolean})=>{assert.equal(options.useDlibAlignment,true);aligned++;return {}}}}];
  }};},
- extractFaces:async()=>{const version=frameVersion;await new Promise(r=>setTimeout(r,1));assert.equal(frameVersion,version,'Guidance and capture must not overwrite a frame during recognition');return [{}]},computeFaceDescriptor:async()=>{descriptions++;return queuedDescriptors.shift()??descriptor;},
+ extractFaces:async()=>{const version=frameVersion;await new Promise(r=>setTimeout(r,1));assert.equal(frameVersion,version,'Guidance and capture must not overwrite a frame during recognition');return [{}]},computeFaceDescriptor:async()=>{descriptions++;lastMatchedFrame=frameVersion;return queuedDescriptors.shift()??descriptor;},
 };
 const pixels=new Uint8ClampedArray(220*220*4);for(let i=0;i<pixels.length;i+=4){const v=((i/4)%2)*100+80;pixels[i]=pixels[i+1]=pixels[i+2]=v;pixels[i+3]=255;}
 Object.defineProperty(globalThis,'window',{value:{faceapi:api}});
-Object.defineProperty(globalThis,'document',{value:{createElement:()=>{canvases++;return {width:0,height:0,getContext:()=>({drawImage(){frameVersion++},getImageData:()=>({data:pixels})})}}}});
+Object.defineProperty(globalThis,'document',{value:{createElement:()=>{canvases++;let crop=0;return {width:0,height:0,toDataURL:()=>String(crop),getContext:()=>({drawImage(source:unknown){if(source===video)frameVersion++;else crop=frameVersion},getImageData:()=>({data:pixels})})}}}});
 const video={videoWidth:640,videoHeight:480,readyState:2} as HTMLVideoElement;
 const now=Date.now;let clock=100000;Date.now=()=>clock+=200;
 try{
@@ -40,7 +40,8 @@ try{
  const beforeStill=descriptions;const still=await captureSequence(video,[],clock,s=>prompt=s,()=>true);assert.equal(descriptions-beforeStill,2,'Stationary capture should run recognition twice');assert.equal(still.frames.length,2);validatePair(still.samples);validateStationary(still.frames,still.samples,20000);
  queuedDescriptors=[descriptor,alternateDescriptor,alternateDescriptor];
  const beforeRetry=descriptions;
- const retried=await captureSequence(video,[],clock,()=>{},()=>true);
+ const retried=await captureSequence(video,[],clock,()=>{},()=>true,true);
+ assert.equal(retried.photo,String(lastMatchedFrame),'Photo comes from the last matched frame');
  assert.equal(descriptions-beforeRetry,3,'Keep the latest clean frame when a pair is inconsistent');
  assert.deepEqual(retried.samples,[alternateDescriptor,alternateDescriptor]);
  validateStationary(retried.frames,retried.samples,20000);
@@ -49,3 +50,4 @@ try{
  mode='normal';await assert.rejects(()=>captureMotion(video,['eyes','right'],clock,()=>{},()=>false),/cancelled/);
  console.log(`PASS: ${detections} landmark polls use only ${descriptions} recognition calls; same Dlib alignment and reusable canvas`);
 }finally{Date.now=now;}
+

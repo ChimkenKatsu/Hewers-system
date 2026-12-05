@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {validateAttendancePhoto,attendancePhotoExpires,ATTENDANCE_PHOTO_RETENTION_MS} from '../app/attendance-photo';
+const jpeg='data:image/jpeg;base64,'+btoa('\xff\xd8\xffx\xff\xd9');
+assert.equal(validateAttendancePhoto(jpeg),jpeg);
+assert.throws(()=>validateAttendancePhoto('data:image/png;base64,AAAA'),/Invalid/);
+assert.throws(()=>validateAttendancePhoto('data:image/jpeg;base64,'+'A'.repeat(90000)),/Invalid/);
+assert.throws(()=>validateAttendancePhoto('data:image/jpeg;base64,YWJj'),/Invalid/);
+assert.equal(new Date(attendancePhotoExpires(0)).getTime(),15*86400000);
+assert.equal(ATTENDANCE_PHOTO_RETENTION_MS,1296000000);
+console.log('PASS: attendance photo validation and retention cutoff');
