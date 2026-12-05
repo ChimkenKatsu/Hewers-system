@@ -89,7 +89,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
   async function scan(action:ScannerAction){
    const started=Date.now();
    const challengeRequest=post<Challenge>({action:'kiosk-challenge',mode:action}).then(value=>({value}),error=>({error}));
-   const {frames,samples,photo}=await captureSequence(player!,[],started,setMessage,alive,action==='in'&&navigator.onLine);
+   const {frames,samples,photo}=await captureSequence(player!,[],started,setMessage,alive,(action==='in'||action==='out')&&navigator.onLine);
    if(!alive())return;
    const occurredAt=new Date(started+frames[0].elapsed).toISOString();
    const pairedFrames=frames.map(frame=>({...frame,elapsed:frame.elapsed-frames[0].elapsed}));
@@ -233,4 +233,5 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
   <OfflineFaceReview scans={offline.review}/>
  </section>;
 }
+
 

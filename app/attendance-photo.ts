@@ -7,7 +7,10 @@ export function validateAttendancePhoto(value:unknown):string{
 }
 export function attendancePhotoExpires(created:number){if(!Number.isFinite(created))throw Error('Invalid photo time');return new Date(created+ATTENDANCE_PHOTO_RETENTION_MS).toISOString()}
 
-export function attendancePhotoLink(record:{id:string;photoExpiresAt?:string},workspaceId:string,origin=''){
- if(!record.photoExpiresAt || Date.parse(record.photoExpiresAt)<=Date.now())return '';
- return origin+'/api/attendance-photo?'+new URLSearchParams({id:record.id,workspace:workspaceId,format:'image'});
+export type AttendancePhotoEvent='in'|'out';
+
+export function attendancePhotoLink(record:{id:string;photoExpiresAt?:string;checkoutPhotoExpiresAt?:string},workspaceId:string,origin='',event:AttendancePhotoEvent='in'){
+ const expires=event==='out'?record.checkoutPhotoExpiresAt:record.photoExpiresAt;
+ if(!expires || !(Date.parse(expires)>Date.now()))return '';
+ return origin+'/api/attendance-photo?'+new URLSearchParams({id:record.id,workspace:workspaceId,format:'image',event});
 }

@@ -6,7 +6,7 @@ state.materials=[{id:'m',name:'Cement',siteId:'s',unit:'bags',balance:3,minimum:
 const rows=googleRows(state);assert.equal(rows.Attendance[1][1],state.workers[0].name);assert.equal(rows.Attendance[1][2],'Site A');assert.equal(rows.Attendance[1][4],'');assert.equal(rows.Inventory[1][3],3);assert.equal(rows.Movements.length,1);assert.ok(!JSON.stringify(rows).includes('Private note'));assert.deepEqual(Object.keys(rows),['Attendance','Inventory','Movements']);
 const cell=(rows:(string|number)[][],name:string)=>rows[1][rows[0].indexOf(name)];
 assert.equal(cell(rows.Attendance,'Trade / role'),'Mason');
-assert.equal(cell(rows.Attendance,'Time in (PHT)'),'2026-11-02 08:00:00');
+assert.equal(cell(rows.Attendance,'Time in (PHT)'),'2026-11-02 8:00:00 AM');
 assert.equal(cell(rows.Attendance,'Elapsed hours (no break deduction)'),'');
 assert.equal(cell(rows.Attendance,'Status'),'Checked in');
 assert.equal(cell(rows.Inventory,'Quantity below minimum'),2);
@@ -28,3 +28,7 @@ state.materials[0].balance=5;
 assert.equal(cell(googleRows(state).Inventory,'Stock status'),'Low stock');
 assert.equal(cell(googleRows(state).Inventory,'Quantity below minimum'),0);
 console.log('PASS: explicit Google export columns, names/sites, quantities, empty histories, private-note exclusion. Values must be sent with RAW input.');
+
+assert.equal(cell(complete.Attendance,'Time out (PHT)'),'2026-11-02 5:30:00 PM');
+assert.equal(cell(complete.Attendance,'Scheduled start (PHT)'),'8:00 AM');
+

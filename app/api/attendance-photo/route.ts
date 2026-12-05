@@ -7,11 +7,13 @@ export async function GET(req:Request){
  try{
   const params = new URL(req.url).searchParams;
   const ctx=await context(req,params.get('workspace')||undefined),id=params.get('id');
+  const event=params.get('event')??'in';
+  if(event!=='in'&&event!=='out')throw Error('Invalid attendance event');
   if(!id)throw Error('Attendance record required');
   const record=ctx.state.attendance.find(item=>item.id===id);
   if(!record||ctx.access.role==='custodian'||!hasSite(ctx.access,record.siteId))throw Error('FORBIDDEN: Attendance record unavailable');
   if(!usesSupabase())throw Error('Attendance photos require Supabase');
-  const query='hewers_attendance_photos?workspace_id='+eq(ctx.access.owner)+'&attendance_id='+eq(id)+'&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&select=photo_data';
+  const query='hewers_attendance_photos?workspace_id='+eq(ctx.access.owner)+'&attendance_id='+eq(id)+'&event='+eq(event)+'&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&select=photo_data';
   const rows=await sb(query);
   const photo = rows[0]?.photo_data as string | undefined;
   if(params.get('format')==='image'){
@@ -22,4 +24,5 @@ export async function GET(req:Request){
   return json({photo:photo??null});
  }catch(error){return fail(error)}
 }
+
 

@@ -48,3 +48,9 @@ assert.equal(reloaded.getWorksheet('Attendance')!.getImages().length,1);
 assert.equal(reloaded.getWorksheet('Record details')!.getImages().length,1);
 assert.equal(reloaded.getWorksheet('Attendance')!.getRow(6).height,64);
 console.log('PASS: time-in image embedded in both printable Excel worksheets');
+
+const dual=createReportWorkbook('Attendance',rows.Attendance,'Example site','2026-11-07',new Date(),{a:pixel,'out:a':pixel});
+const dualSheet=dual.getWorksheet('Attendance')!;
+assert.equal(dualSheet.getImages().length,2);
+assert.equal(dualSheet.getRow(5).getCell(11).value,'Time-in photo');
+assert.equal(dualSheet.getRow(5).getCell(12).value,'Time-out photo');

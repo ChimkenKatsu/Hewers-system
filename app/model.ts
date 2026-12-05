@@ -1,7 +1,7 @@
 export type ShiftSchedule={start:string;end:string;breakStart?:string;breakEnd?:string};
 export type Site={id:string;name:string;location:string;shiftEnd?:string;remindersDisabled?:boolean;reminderUsesSchedule?:boolean;schedule?:ShiftSchedule};
 export type Worker={id:string;name:string;trade:string;siteId:string;archivedAt?:string;archivedBy?:string};
-export type Attendance={id:string;photoExpiresAt?:string;workerId:string;siteId:string;timeIn:string;timeOut:string|null;lunchOut?:string;lunchIn?:string;paidLunch?:boolean;method:string;timeOutMethod?:string;note:string;correctionId?:string;schedule?:ShiftSchedule;shiftKind?:'regular'|'overtime';overtimeApprovalId?:string;shiftEndAt?:string};
+export type Attendance={id:string;photoExpiresAt?:string;checkoutPhotoExpiresAt?:string;workerId:string;siteId:string;timeIn:string;timeOut:string|null;lunchOut?:string;lunchIn?:string;paidLunch?:boolean;method:string;timeOutMethod?:string;note:string;correctionId?:string;schedule?:ShiftSchedule;shiftKind?:'regular'|'overtime';overtimeApprovalId?:string;shiftEndAt?:string};
 export type Material={id:string;name:string;unit:string;siteId:string;balance:number;minimum:number;archivedAt?:string;archivedBy?:string};
 export type Movement={id:string;materialId:string;siteId:string;type:string;quantity:number;note:string;created:string;actor:string;adjustmentDelta?:number;reconciliationId?:string};
 export type Evidence={id:string;siteId:string;caption:string;note?:string;category:string;url:string;created:string;actor:string;transactionId:string;archivedAt?:string;archivedBy?:string};
@@ -24,4 +24,5 @@ export function demoState():State{
  const materials=[{id:'m1',name:'Portland cement',unit:'bags',siteId:'s1',balance:68,minimum:100},{id:'m2',name:'Deformed steel bar · 12mm',unit:'pcs',siteId:'s1',balance:240,minimum:80},{id:'m3',name:'Washed sand',unit:'m³',siteId:'s1',balance:18,minimum:5},{id:'m4',name:'Concrete hollow blocks',unit:'pcs',siteId:'s2',balance:420,minimum:500}];
  return {sites,workers,materials,attendance:workers.slice(0,5).map((w,i)=>({id:'a'+i,workerId:w.id,siteId:w.siteId,timeIn:t(7,i*4),timeOut:i===2?t(15,30):null,method:'Manual',note:'Sample record'})),movements:[{id:'v1',materialId:'m1',siteId:'s1',type:'Issue',quantity:32,note:'Ground floor concrete works',created:t(9,20),actor:'Sample administrator'},{id:'v2',materialId:'m2',siteId:'s1',type:'Delivery',quantity:120,note:'Delivery receipt DR-0082',created:t(8,45),actor:'Sample administrator'}],photos:[],audit:[{id:'log1',action:'32 bags of Portland cement issued',created:t(9,20),actor:'Sample administrator'},{id:'log2',action:'120 steel bars received at Iligan Residential',created:t(8,45),actor:'Sample administrator'},{id:'log3',action:'Marco Santos checked in',created:t(7),actor:'Sample administrator'}]};
 }
+
 
