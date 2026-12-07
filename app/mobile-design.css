@@ -2,9 +2,10 @@
 .mobile-masthead,.mobile-page-icon,.mobile-login-intro,.mobile-page-title,.mobile-login-title{display:none}
 .mobile-record-list{display:none}
 .mobile-report-finder{display:none}
-.mobile-action-label,.mobile-filter-caption{display:none}
+.mobile-action-label,.mobile-filter-caption,.app-shell .heading-actions .mobile-enroll-shortcut{display:none}
 @media(max-width:700px){
  .app-shell .desktop-action-label{display:none}
+ .app-shell .heading-actions .mobile-enroll-shortcut{display:inline-flex;justify-content:center}
  .app-shell .mobile-action-label{display:inline}
  .app-shell .mobile-filter-caption{display:block;font-size:12px;font-weight:600;line-height:1.5;color:var(--navy)}
  .app-shell .filterbar{flex-direction:column;align-items:stretch;gap:6px}
@@ -582,3 +583,4 @@ img.avatar{object-fit:cover}
 .profile-saved-alert{display:grid;gap:4px;padding:12px 14px;border:1px solid #9dd5b1;border-radius:8px;background:#effaf2;color:#175b31}
 .profile-saved-alert span{font-size:13px}
 .profile-saved-alert button{justify-self:start}
+
