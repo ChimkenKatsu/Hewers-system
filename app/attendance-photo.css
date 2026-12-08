@@ -1,0 +1,77 @@
+.attendance-photo-thumbnail {
+ position: relative;
+ display: block;
+ width: fit-content;
+ padding: 0;
+ margin-top: 4px;
+ border: 0;
+ border-radius: 6px;
+ background: transparent;
+ cursor: zoom-in;
+}
+.attendance-photo-thumbnail img {
+ display: block;
+ object-fit: cover;
+ border-radius: inherit;
+}
+.attendance-photo-thumbnail > span {
+ position: absolute;
+ right: 2px;
+ bottom: 2px;
+ display: grid;
+ place-items: center;
+ width: 17px;
+ height: 17px;
+ border-radius: 4px;
+ color: white;
+ background: #062440d9;
+}
+.attendance-photo-thumbnail:focus-visible,
+.attendance-photo-preview button:focus-visible {
+ outline: 2px solid #0d547c;
+ outline-offset: 3px;
+}
+.attendance-photo-preview {
+ position: fixed;
+ inset: 0;
+ width: min(368px, calc(100vw - 32px));
+ max-height: calc(100dvh - 32px);
+ margin: auto;
+ padding: 0;
+ border: 1px solid #d5e1ec;
+ border-radius: 14px;
+ color: #082b49;
+ background: white;
+ box-shadow: 0 16px 48px #041b3252;
+}
+.attendance-photo-preview::backdrop { background: #061c35b8; }
+.attendance-photo-preview-content { padding: 16px; }
+.attendance-photo-preview header {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 12px;
+ margin-bottom: 12px;
+}
+.attendance-photo-preview h2 { font-size: 18px; margin: 0; }
+.attendance-photo-preview button {
+ display: grid;
+ place-items: center;
+ width: 44px;
+ height: 44px;
+ border: 1px solid #d5e1ec;
+ border-radius: 8px;
+ color: inherit;
+ background: #f5f8fb;
+}
+.attendance-photo-preview img {
+ display: block;
+ width: 100%;
+ max-height: 70dvh;
+ object-fit: contain;
+ border-radius: 8px;
+}
+@media print {
+ .attendance-photo-thumbnail > span,
+ .attendance-photo-preview { display: none !important; }
+}
