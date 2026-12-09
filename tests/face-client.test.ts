@@ -9,13 +9,14 @@ const alternateDescriptor=Array(128).fill(.14);
 let queuedDescriptors:number[][]=[];let lastMatchedFrame=0;
 const eye=(x:number,ratio:number)=>[{x:x-10,y:100},{x:x-5,y:100-ratio*10},{x:x+5,y:100-ratio*10},{x:x+10,y:100},{x:x+5,y:100+ratio*10},{x:x-5,y:100+ratio*10}];
 let prompt='',mode='normal';
-const api={tf:{setBackend:async()=>true,ready:async()=>{}},nets:Object.fromEntries(['ssdMobilenetv1','faceLandmark68Net','faceRecognitionNet'].map(n=>[n,{loadFromUri:async()=>{},detectLandmarks:async()=>{}}])),SsdMobilenetv1Options:class{},
- detectAllFaces(){detections++;return {withFaceLandmarks:async()=>{if(mode==='gpu-error')throw Error('Tensor backend failed');
+let cameraScores=[0.99];
+const api={tf:{setBackend:async()=>true,ready:async()=>{}},nets:Object.fromEntries(['ssdMobilenetv1','faceLandmark68Net','faceRecognitionNet'].map(n=>[n,{loadFromUri:async()=>{},detectLandmarks:async()=>{}}])),SsdMobilenetv1Options:class{constructor(readonly options:{minConfidence:number}){}},
+ detectAllFaces(_input:unknown,{options}:{options:{minConfidence:number}}){detections++;return {withFaceLandmarks:async()=>{if(mode==='gpu-error')throw Error('Tensor backend failed');
   // Every other poll deliberately fails the eye/head action; descriptors must
   // only run after the landmark gate accepts a frame.
   const active=detections%2===0,ratio=mode==='eyes-closed'?.1:active&&prompt.includes('Close BOTH')?.1:.28;
   const yaw=active&&prompt.includes('LEFT')?.3:0;
-  return [{detection:{box:{x:40,y:40,width:220,height:220}},landmarks:{getLeftEye:()=>eye(100,ratio),getRightEye:()=>eye(160,ratio),getNose:()=>[{}, {}, {}, {x:130+yaw*60,y:130}],align:(_n:unknown,options:{useDlibAlignment:boolean})=>{assert.equal(options.useDlibAlignment,true);aligned++;return {}}}}];
+  return cameraScores.filter(score=>score>=options.minConfidence).map(score=>({detection:{score,box:{x:40,y:40,width:220,height:220}},landmarks:{getLeftEye:()=>eye(100,ratio),getRightEye:()=>eye(160,ratio),getNose:()=>[{}, {}, {}, {x:130+yaw*60,y:130}],align:(_n:unknown,options:{useDlibAlignment:boolean})=>{assert.equal(options.useDlibAlignment,true);aligned++;return {}}}}));
  }};},
  extractFaces:async()=>{const version=frameVersion;await new Promise(r=>setTimeout(r,1));assert.equal(frameVersion,version,'Guidance and capture must not overwrite a frame during recognition');return [{}]},computeFaceDescriptor:async()=>{descriptions++;lastMatchedFrame=frameVersion;return queuedDescriptors.shift()??descriptor;},
 };
@@ -47,7 +48,19 @@ try{
  validateStationary(retried.frames,retried.samples,20000);
  const realTimeout=globalThis.setTimeout;const waits:number[]=[];globalThis.setTimeout=((callback:()=>void,delay?:number)=>{waits.push(delay||0);return realTimeout(callback,0)}) as typeof setTimeout;try{await captureSequence(video,[],clock,()=>{},()=>true);assert(!waits.includes(350),'Do not add a full 350ms wait after recognition has already taken time');}finally{globalThis.setTimeout=realTimeout;}
  mode='gpu-error';const beforeFailure=detections;await assert.rejects(()=>captureMotion(video,['eyes','right'],clock,s=>prompt=s,()=>true),/Tensor backend failed/);assert.equal(detections-beforeFailure,1,'Inference errors must fail immediately');
- mode='normal';await assert.rejects(()=>captureMotion(video,['eyes','right'],clock,()=>{},()=>false),/cancelled/);
+ mode='normal';
+ const portrait={videoWidth:480,videoHeight:640,readyState:2} as HTMLVideoElement;
+ cameraScores=[0.78];
+ assert.equal((await inspectCapture(portrait)).ready,true,'A usable portrait frame should reach the capture gate');
+ const portraitCapture=await captureSequence(portrait,[],clock,()=>{},()=>true);
+ assert.equal(validateStationary(portraitCapture.frames,portraitCapture.samples,20000),true);
+ cameraScores=[0.96,0.78];
+ assert.equal((await inspectCapture(portrait)).reason,'multiple-faces','A second face still blocks the capture');
+ cameraScores=[0.55];
+ assert.equal((await inspectCapture(portrait)).reason,'no-face','Weak detections still fail');
+ cameraScores=[0.99];
+ await assert.rejects(()=>captureMotion(video,['eyes','right'],clock,()=>{},()=>false),/cancelled/);
  console.log(`PASS: ${detections} landmark polls use only ${descriptions} recognition calls; same Dlib alignment and reusable canvas`);
 }finally{Date.now=now;}
+
 

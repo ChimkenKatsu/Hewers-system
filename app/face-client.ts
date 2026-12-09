@@ -2,7 +2,10 @@ import type {MotionAction,MotionFrame} from './face-motion';
 import {validatePair} from './face-math';
 import {scanReason} from './scan-reasons';
 import {checkFaceQuality} from './face-quality';
-// Camera frames remain local except when a time-in photo is explicitly captured for attendance.
+// Detection confidence locates a face in the camera frame. Identity matching
+ // uses separate thresholds and still requires two consistent captures.
+const faceDetectionOptions = {minConfidence:0.7,maxResults:3};
+ // Camera frames remain local except for photos captured at Time In or Time Out.
 let ready:Promise<any>|null=null;
 export function loadFaceEngine():Promise<any>{
  if(ready)return ready;
@@ -13,7 +16,7 @@ export function loadFaceEngine():Promise<any>{
   // Compile the three inference paths before the operator's first capture.
   // This blank local canvas contains no worker image and creates no enrollment.
   const warmup=document.createElement('canvas');warmup.width=640;warmup.height=480;
-  await api.detectAllFaces(warmup,new api.SsdMobilenetv1Options({minConfidence:0.9,maxResults:3}));
+  await api.detectAllFaces(warmup,new api.SsdMobilenetv1Options(faceDetectionOptions));
   warmup.width=150;warmup.height=150;
   await api.nets.faceLandmark68Net.detectLandmarks(warmup);
   await api.computeFaceDescriptor(warmup);
@@ -23,7 +26,7 @@ export function loadFaceEngine():Promise<any>{
 const captureCanvases=new WeakMap<HTMLVideoElement,HTMLCanvasElement>();
 async function observe(video:HTMLVideoElement,frontal=true){
  if(!video.videoWidth||video.readyState<2)throw Error('Camera is not ready');
- const api=await loadFaceEngine();let frame=captureCanvases.get(video);if(!frame){frame=document.createElement('canvas');captureCanvases.set(video,frame);}const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));const w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale);if(frame.width!==w)frame.width=w;if(frame.height!==h)frame.height=h;const context=frame.getContext('2d');if(!context)throw Error('Unable to capture the camera. Try another browser.');context.drawImage(video,0,0,frame.width,frame.height);const found=await api.detectAllFaces(frame,new api.SsdMobilenetv1Options({minConfidence:0.9,maxResults:3})).withFaceLandmarks();
+ const api=await loadFaceEngine();let frame=captureCanvases.get(video);if(!frame){frame=document.createElement('canvas');captureCanvases.set(video,frame);}const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));const w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale);if(frame.width!==w)frame.width=w;if(frame.height!==h)frame.height=h;const context=frame.getContext('2d');if(!context)throw Error('Unable to capture the camera. Try another browser.');context.drawImage(video,0,0,frame.width,frame.height);const found=await api.detectAllFaces(frame,new api.SsdMobilenetv1Options(faceDetectionOptions)).withFaceLandmarks();
  if(found.length!==1)throw Error(found.length?'Only one person should be visible in the camera':'No clear face detected. Face the camera in even lighting.');
  const face=found[0];if(face.detection.box.width<90||face.detection.box.height<90)throw Error('Move a little closer to the camera');if(face.detection.box.width/Math.max(frame.width,frame.height)<0.2)throw Error('Move closer so your face fills the guide');const box=face.detection.box;
  const left=Math.max(0,Math.floor(box.x)),top=Math.max(0,Math.floor(box.y)),width=Math.min(Math.floor(box.width),frame.width-left),height=Math.min(Math.floor(box.height),frame.height-top);
@@ -125,5 +128,6 @@ async function captureStationary(video:HTMLVideoElement,started:number,onPrompt:
  }
  return frames;
 }
+
 
 
