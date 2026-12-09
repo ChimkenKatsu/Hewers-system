@@ -11,23 +11,26 @@ import {context,json,fail,originCheck,commit} from '../../server-access';
 import {authorize,can,hasSite,requireSite} from '../../permissions';
 import {validatePair,matches,distance,FACE_MODEL} from '../../face-math';
 import {applyOperation} from '../../operations';
+import type {State} from '../../model';
 import {recordLunch, scannerActions, type ScannerAction} from '../../lunch-attendance';
 import {applyOfflineOperation} from '../../offline-operations';
 import {siteSchedule} from '../../shift-policy';
 
 type FaceTemplate = {worker_id: string; descriptor: string};
 
-async function* faceTemplates(owner: string): AsyncGenerator<FaceTemplate> {
+async function* faceTemplates(owner: string, state: State): AsyncGenerator<FaceTemplate> {
+ // Archived workers retain their enrollment for restoration, but cannot match a live scan.
+ const activeWorkerIds=new Set(state.workers.filter(worker=>!worker.archivedAt).map(worker=>worker.id));
  if(!usesSupabase()){
   const {results}=await env.DB!.prepare('SELECT worker_id,descriptor FROM face_templates WHERE owner=?').bind(owner).all<FaceTemplate>();
-  yield* results;
+  yield* results.filter(row=>activeWorkerIds.has(row.worker_id));
   return;
  }
  const query=new URLSearchParams({workspace_id:'eq.'+owner,select:'worker_id,descriptors',order:'worker_id.asc',limit:'100'});
  for(;;){
   const rows=await sb('hewers_face_enrollments?'+query) as {worker_id:string;descriptors:number[][]}[];
   if(!rows.length)return;
-  for(const row of rows)yield {worker_id:row.worker_id,descriptor:JSON.stringify(row.descriptors)};
+  for(const row of rows)if(activeWorkerIds.has(row.worker_id))yield {worker_id:row.worker_id,descriptor:JSON.stringify(row.descriptors)};
   query.set('worker_id','gt.'+rows[rows.length-1].worker_id);
  }
 }
@@ -93,7 +96,7 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
 
  let nearby=false;
  let matched:string|undefined;
- for await(const row of faceTemplates(access.owner)){
+ for await(const row of faceTemplates(access.owner,state)){
   let references:number[][];
   try{references=validatePair(JSON.parse(row.descriptor))}catch{throw Error('A stored face enrollment needs review. Ask your administrator to re-enroll it.')}
   if(!samples.some(sample=>references.some(reference=>distance(sample,reference)<=0.45)))continue;
@@ -167,7 +170,7 @@ export async function POST(req:Request){
  // Compare within the workspace, including workers outside the operator's assigned site.
  // Templates remain on the server; ambiguous identities never create attendance.
  const allTemplates:FaceTemplate[]=[];
- for await(const row of faceTemplates(ctx.access.owner))allTemplates.push(row);
+ for await(const row of faceTemplates(ctx.access.owner,ctx.state))allTemplates.push(row);
  const template=allTemplates.find((row:{worker_id:string})=>row.worker_id===p.workerId);
  for(const other of allTemplates){if(other.worker_id===p.workerId)continue;let references:number[][];try{references=validatePair(JSON.parse(other.descriptor))}catch{throw Error('A stored face enrollment needs review. Ask your administrator to re-enroll it.')}if(samples.some(sample=>references.some(reference=>distance(sample,reference)<=0.45)))return finish(json({code:'ambiguous',error:'This capture is too similar to another enrollment. No record was saved. Ask your administrator to review the enrollments.'},422),'rejected','ambiguous');}
  if(purpose==='enroll'){
@@ -182,6 +185,7 @@ export async function POST(req:Request){
  const {state,attendance}=faceAttendance(ctx,p.workerId,purpose);
  return finish(json({...(await commitAttendancePhoto(ctx,state,attendance,p.photo,purpose)),ok:true,message:'Face matched · attendance recorded as a pilot entry'}),'matched','none');
 }catch(e){return finish(fail(e),'error',scanReason(e))}}
+
 
 
 
