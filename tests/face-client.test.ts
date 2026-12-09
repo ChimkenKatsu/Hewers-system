@@ -55,12 +55,17 @@ try{
  const portraitCapture=await captureSequence(portrait,[],clock,()=>{},()=>true);
  assert.equal(validateStationary(portraitCapture.frames,portraitCapture.samples,20000),true);
  cameraScores=[0.96,0.78];
+ assert.equal((await inspectCapture(portrait)).ready,true,'A weak detection should not interrupt a strong face');
+ cameraScores=[0.96,0.94];
  assert.equal((await inspectCapture(portrait)).reason,'multiple-faces','A second face still blocks the capture');
+ cameraScores=[0.76,0.78];
+ assert.equal((await inspectCapture(portrait)).reason,'multiple-faces','The fallback does not choose between two faces');
  cameraScores=[0.55];
  assert.equal((await inspectCapture(portrait)).reason,'no-face','Weak detections still fail');
  cameraScores=[0.99];
  await assert.rejects(()=>captureMotion(video,['eyes','right'],clock,()=>{},()=>false),/cancelled/);
  console.log(`PASS: ${detections} landmark polls use only ${descriptions} recognition calls; same Dlib alignment and reusable canvas`);
 }finally{Date.now=now;}
+
 
 

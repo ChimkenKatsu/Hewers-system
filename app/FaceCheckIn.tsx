@@ -21,7 +21,7 @@ const stableFaceHoldMs = 400;
 class ScanConnectionError extends Error {}
 class UnrecognizedWorkerError extends Error {}
 
-export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBack, onRegister}: {workspaceId:string;userId:string;siteId:string;siteName:string;onBack?:()=>void;onRegister?:()=>void}){
+export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBack, onEnroll, onRegister}: {workspaceId:string;userId:string;siteId:string;siteName:string;onBack?:()=>void;onEnroll?:()=>void;onRegister?:()=>void}){
  const offline=useOfflineFaceSummary(workspaceId,userId);
  const video=useRef<HTMLVideoElement>(null);
  const recognitionDialog=useRef<HTMLDialogElement>(null);
@@ -195,8 +195,10 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
    <TriangleAlert className="scan-warning-icon" size={44} aria-hidden="true"/>
    <h2 id="scan-unrecognized-title">Worker not recognized</h2>
    <p id="scan-unrecognized-message">{result?.kind==='unrecognized'?result.text:''}</p>
-   {onRegister&&<button className="btn" onClick={onRegister}>Register New Worker</button>}
-   <button className={onRegister?'text-btn':'btn'} onClick={()=>recognitionDialog.current?.close()}>Return to scanner</button>
+   {onEnroll&&<p>Check the selected site. If the worker is already registered there, use Enroll face to check their enrollment.</p>}
+   {onEnroll&&<button className="btn" onClick={onEnroll}>Enroll face</button>}
+   {onRegister&&<button className={onEnroll?'text-btn':'btn'} onClick={onRegister}>Register New Worker</button>}
+   <button className={onEnroll||onRegister?'text-btn':'btn'} onClick={()=>recognitionDialog.current?.close()}>Return to scanner</button>
   </dialog>
   <div className="camera-stage" data-preview={hasPreview?'live':siteId?'waiting':'select-site'} data-camera-error={!!cameraError&&!paused||undefined}>
    <video ref={video} muted playsInline disablePictureInPicture aria-label="Live check-in camera" aria-hidden={!hasPreview}/>
@@ -233,5 +235,6 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
   <OfflineFaceReview scans={offline.review}/>
  </section>;
 }
+
 
 
