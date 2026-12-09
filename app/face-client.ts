@@ -24,14 +24,43 @@ export function loadFaceEngine():Promise<any>{
  })().catch(e=>{ready=null;throw e});return ready;
 }
 const captureCanvases=new WeakMap<HTMLVideoElement,HTMLCanvasElement>();
+const fallbackCanvases=new WeakMap<HTMLVideoElement,HTMLCanvasElement>();
+
 async function observe(video:HTMLVideoElement,frontal=true){
  if(!video.videoWidth||video.readyState<2)throw Error('Camera is not ready');
- const api=await loadFaceEngine();let frame=captureCanvases.get(video);if(!frame){frame=document.createElement('canvas');captureCanvases.set(video,frame);}const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));const w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale);if(frame.width!==w)frame.width=w;if(frame.height!==h)frame.height=h;const context=frame.getContext('2d');if(!context)throw Error('Unable to capture the camera. Try another browser.');context.drawImage(video,0,0,frame.width,frame.height);const candidates=await api.detectAllFaces(frame,new api.SsdMobilenetv1Options(faceDetectionOptions)).withFaceLandmarks();
+ const api=await loadFaceEngine();
+ let frame=captureCanvases.get(video);
+ if(!frame){frame=document.createElement('canvas');captureCanvases.set(video,frame);}
+ const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));
+ const w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale);
+ if(frame.width!==w)frame.width=w;
+ if(frame.height!==h)frame.height=h;
+ let context=frame.getContext('2d');
+ if(!context)throw Error('Unable to capture the camera. Try another browser.');
+ context.drawImage(video,0,0,w,h);
+ const detect=(input:HTMLCanvasElement)=>api.detectAllFaces(input,new api.SsdMobilenetv1Options(faceDetectionOptions)).withFaceLandmarks();
+ let candidates=await detect(frame);
+ const side=Math.min(w,h);
+ if(candidates.length===0 && Math.max(w,h)/side>=1.15){
+  // Retry the same captured frame with a square input so the detector spends
+  // its input resolution on the center of a wide or tall phone camera feed.
+  let crop=fallbackCanvases.get(video);
+  if(!crop){crop=document.createElement('canvas');fallbackCanvases.set(video,crop);}
+  if(crop.width!==side)crop.width=side;
+  if(crop.height!==side)crop.height=side;
+  const cropContext=crop.getContext('2d');
+  if(cropContext){
+   cropContext.drawImage(frame,Math.floor((w-side)/2),Math.floor((h-side)/2),side,side,0,0,side,side);
+   candidates=await detect(crop);
+   frame=crop;
+   context=cropContext;
+  }
+ }
  // Use the standard detector confidence first. Use more sensitive detections only when no strong face was found.
  const strongFaces=candidates.filter((face:{detection:{score:number}})=>face.detection.score>=0.9);
  const found=strongFaces.length?strongFaces:candidates;
  if(found.length!==1)throw Error(found.length?'Only one person should be visible in the camera':'No clear face detected. Face the camera in even lighting.');
- const face=found[0];if(face.detection.box.width<90||face.detection.box.height<90)throw Error('Move a little closer to the camera');if(face.detection.box.width/Math.max(frame.width,frame.height)<0.2)throw Error('Move closer so your face fills the guide');const box=face.detection.box;
+ const face=found[0];if(face.detection.box.width<90||face.detection.box.height<90)throw Error('Move a little closer to the camera');if(face.detection.box.width/Math.max(w,h)<0.2)throw Error('Move closer so your face fills the guide');const box=face.detection.box;
  const left=Math.max(0,Math.floor(box.x)),top=Math.max(0,Math.floor(box.y)),width=Math.min(Math.floor(box.width),frame.width-left),height=Math.min(Math.floor(box.height),frame.height-top);
  if(box.x<0||box.y<0||box.x+box.width>frame.width||box.y+box.height>frame.height)throw Error('Keep your whole face inside the camera view');
  const eyes=face.landmarks.getLeftEye(),right=face.landmarks.getRightEye(),nose=face.landmarks.getNose();
@@ -131,6 +160,7 @@ async function captureStationary(video:HTMLVideoElement,started:number,onPrompt:
  }
  return frames;
 }
+
 
 
 
