@@ -7,6 +7,12 @@ import {checkFaceQuality} from './face-quality';
 const faceDetectionOptions = {minConfidence:0.7,maxResults:3};
  // Camera frames remain local except for photos captured at Time In or Time Out.
 let ready:Promise<any>|null=null;
+let alternateDetector:Promise<void>|null=null;
+
+function loadAlternateDetector(api:any){
+ return alternateDetector??=(api.nets.tinyFaceDetector.loadFromUri('/face-models') as Promise<void>)
+  .catch(error=>{alternateDetector=null;throw error});
+}
 export function loadFaceEngine():Promise<any>{
  if(ready)return ready;
  ready=(async()=>{
@@ -39,6 +45,7 @@ async function observe(video:HTMLVideoElement,frontal=true){
  if(!context)throw Error('Unable to capture the camera. Try another browser.');
  context.drawImage(video,0,0,w,h);
  const detect=(input:HTMLCanvasElement)=>api.detectAllFaces(input,new api.SsdMobilenetv1Options(faceDetectionOptions)).withFaceLandmarks();
+ const fullFrame=frame,fullContext=context;
  let candidates=await detect(frame);
  const side=Math.min(w,h);
  if(candidates.length===0 && Math.max(w,h)/side>=1.15){
@@ -55,6 +62,15 @@ async function observe(video:HTMLVideoElement,frontal=true){
    frame=crop;
    context=cropContext;
   }
+ }
+ if(candidates.length===0){
+  // A separate, lightweight detector can recover frames missed by SSD.
+  // Run the same landmarks, quality checks and identity descriptor afterward.
+  await loadAlternateDetector(api);
+  frame=fullFrame;
+  context=fullContext;
+  candidates=await api.detectAllFaces(frame,new api.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.55})).withFaceLandmarks();
+  if(candidates.length>1)throw Error('Only one person should be visible in the camera');
  }
  // Use the standard detector confidence first. Use more sensitive detections only when no strong face was found.
  const strongFaces=candidates.filter((face:{detection:{score:number}})=>face.detection.score>=0.9);
@@ -160,6 +176,7 @@ async function captureStationary(video:HTMLVideoElement,started:number,onPrompt:
  }
  return frames;
 }
+
 
 
 
