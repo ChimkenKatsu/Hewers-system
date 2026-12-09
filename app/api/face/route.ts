@@ -70,6 +70,9 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
  },403);
  if(!siteExists)throw Error('Choose a site for hands-free check-in');
  requireSite(access,siteId);
+ if(!offline&&!state.workers.some(worker=>worker.siteId===siteId&&!worker.archivedAt)){
+  return json({code:'site-no-workers',error:'There are no active worker records at the selected site. Choose the correct site or register the worker here first.'},422);
+ }
  if(p.action==='kiosk-challenge'){
   const id=crypto.randomUUID();
   // Reserve a one-use challenge before a worker is known. This D1 table is
@@ -100,12 +103,15 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
   let references:number[][];
   try{references=validatePair(JSON.parse(row.descriptor))}catch{throw Error('A stored face enrollment needs review. Ask your administrator to re-enroll it.')}
   if(!samples.some(sample=>references.some(reference=>distance(sample,reference)<=0.45)))continue;
-  if(nearby)return json({code:'ambiguous',error:'Could not identify one worker reliably. Ask the site operator for help.'},422);
+  if(nearby)return json({code:'ambiguous',error:'This scan is too similar to more than one active face enrollment. Ask an administrator to review the enrollments.'},422);
   nearby=true;
   if(matches(samples,references))matched=row.worker_id;
  }
- const worker=state.workers.find(w=>w.id===matched&&w.siteId===siteId&&!w.archivedAt);
- if(!worker)return json({code:'mismatch',error:'No enrolled worker at this site matched. Ask the site operator for help.'},422);
+ const worker=state.workers.find(w=>w.id===matched&&!w.archivedAt);
+ if(worker&&worker.siteId!==siteId&&!offline){
+  return json({code:'worker-other-site',error:'This face matched a worker registered at another site. Choose that site or ask your administrator to check the worker’s site assignment.'},422);
+ }
+ if(!worker||worker.siteId!==siteId)return json({code:'mismatch',error:'No enrolled worker at this site matched. Ask the site operator for help.'},422);
  authorize(access,state,'face-check',{workerId:worker.id});
 
  if(offline){
@@ -172,7 +178,7 @@ export async function POST(req:Request){
  const allTemplates:FaceTemplate[]=[];
  for await(const row of faceTemplates(ctx.access.owner,ctx.state))allTemplates.push(row);
  const template=allTemplates.find((row:{worker_id:string})=>row.worker_id===p.workerId);
- for(const other of allTemplates){if(other.worker_id===p.workerId)continue;let references:number[][];try{references=validatePair(JSON.parse(other.descriptor))}catch{throw Error('A stored face enrollment needs review. Ask your administrator to re-enroll it.')}if(samples.some(sample=>references.some(reference=>distance(sample,reference)<=0.45)))return finish(json({code:'ambiguous',error:'This capture is too similar to another enrollment. No record was saved. Ask your administrator to review the enrollments.'},422),'rejected','ambiguous');}
+ for(const other of allTemplates){if(other.worker_id===p.workerId)continue;let references:number[][];try{references=validatePair(JSON.parse(other.descriptor))}catch{throw Error('A stored face enrollment needs review. Ask your administrator to re-enroll it.')}if(samples.some(sample=>references.some(reference=>distance(sample,reference)<=0.45)))return finish(json({code:'ambiguous',error:'This face is too similar to another active enrollment. Ask your administrator to check whether this worker already has an enrolled profile at this or another site.'},422),'rejected','ambiguous');}
  if(purpose==='enroll'){
   if(template&&!matches(samples,JSON.parse(template.descriptor)))return finish(json({code:'mismatch',error:'This face does not match the existing enrollment. No changes were saved. Ask an authorized operator to remove the enrollment after verifying the worker’s identity.'},422),'rejected','mismatch');
   if(p.consent!==true)throw Error('Confirm the worker has agreed to pilot enrollment');
@@ -185,6 +191,7 @@ export async function POST(req:Request){
  const {state,attendance}=faceAttendance(ctx,p.workerId,purpose);
  return finish(json({...(await commitAttendancePhoto(ctx,state,attendance,p.photo,purpose)),ok:true,message:'Face matched · attendance recorded as a pilot entry'}),'matched','none');
 }catch(e){return finish(fail(e),'error',scanReason(e))}}
+
 
 
 

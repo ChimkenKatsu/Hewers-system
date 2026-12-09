@@ -20,7 +20,7 @@ try{
  const site=id=>({id,name:id,location:'Test'});
  const worker=(id,siteId)=>({id,siteId,name:id,trade:'Test'});
  const archived={...worker('archived','first'),archivedAt:new Date().toISOString()};
- const state={sites:[site('first'),site('second')],workers:[archived,worker('active','second'),worker('other','first')],attendance:[],materials:[],movements:[],photos:[],audit:[]};
+ const state={sites:[site('first'),site('second'),site('empty')],workers:[archived,worker('active','second'),worker('other','first')],attendance:[],materials:[],movements:[],photos:[],audit:[]};
  await db.prepare('UPDATE workspaces SET state=? WHERE owner=?').bind(JSON.stringify(state),owner).run();
  await db.prepare('INSERT INTO face_templates (id,owner,worker_id,descriptor,created,actor,consent) VALUES (?,?,?,?,?,?,?)').bind('old-template',owner,archived.id,JSON.stringify(samples),new Date().toISOString(),owner,'Test consent').run();
  async function enroll(workerId){
@@ -38,5 +38,14 @@ try{
  const timeIn=await request('/api/face',{action:'kiosk-submit',siteId:'second',mode:'in',challenge:challenge.challenge,model,samples,motion:motionProof(challenge,sample)});
  assert.equal(timeIn.status,200,JSON.stringify(timeIn));
  assert.equal(timeIn.workerName,'active');
+ const wrongSite=await request('/api/face',{action:'kiosk-challenge',siteId:'first',mode:'in'});
+ const wrongSiteResult=await request('/api/face',{action:'kiosk-submit',siteId:'first',mode:'in',challenge:wrongSite.challenge,model,samples,motion:motionProof(wrongSite,sample)});
+ assert.equal(wrongSiteResult.status,422);
+ assert.equal(wrongSiteResult.code,'worker-other-site');
+ assert.equal(Object.hasOwn(wrongSiteResult,'workerName'),false);
+ const emptySite=await request('/api/face',{action:'kiosk-challenge',siteId:'empty',mode:'in'});
+ assert.equal(emptySite.status,422);
+ assert.equal(emptySite.code,'site-no-workers');
  console.log('PASS: archived face excluded from enrollment conflicts and Time In; active duplicates still rejected');
 }finally{await mf.dispose()}
+

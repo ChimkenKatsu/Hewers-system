@@ -13,13 +13,21 @@ import OfflineFaceReview from './OfflineFaceReview';
 
 type Challenge = {challenge:string; motion:{token:string;actions:MotionAction[]}};
 type ScanResult = {workerName:string;timeIn?:string;alreadyCheckedIn?:boolean;recordedAt?:string;alreadyRecorded?:boolean};
-type ScannerFeedback={kind:'matched'|'saved'|'retry'|'unrecognized';text:string;worker?:string};
+type ScannerFeedback={kind:'matched'|'saved'|'retry'|'unrecognized';text:string;worker?:string;title?:string};
 const time = new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit'});
 const readyMessage = 'Look straight at the camera and hold still.';
 const stableFaceHoldMs = 400;
 
 class ScanConnectionError extends Error {}
-class UnrecognizedWorkerError extends Error {}
+const scanRejectionTitles:Record<string,string>={
+ mismatch:'Worker not recognized',
+ ambiguous:'Possible duplicate face enrollment',
+ 'site-no-workers':'No workers registered at this site',
+ 'worker-other-site':'Worker is registered at another site',
+};
+class UnrecognizedWorkerError extends Error {
+ constructor(message:string,readonly title:string){super(message)}
+}
 
 export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBack, onEnroll, onRegister}: {workspaceId:string;userId:string;siteId:string;siteName:string;onBack?:()=>void;onEnroll?:()=>void;onRegister?:()=>void}){
  const offline=useOfflineFaceSummary(workspaceId,userId);
@@ -81,7 +89,9 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
    });
    if(response.status>=502&&response.status<=504)throw new ScanConnectionError('Attendance server unavailable.');
    const data=await readApiJson<T & {error?:string;code?:string}>(response);
-   if(response.status===422&&data.code==='mismatch')throw new UnrecognizedWorkerError(data.error);
+   if(response.status===422&&data.code&&Object.hasOwn(scanRejectionTitles,data.code)){
+    throw new UnrecognizedWorkerError(data.error||'The scan could not be matched.',scanRejectionTitles[data.code]);
+   }
    if(!response.ok)throw Error(data.error||'Unable to record check-in. Ask the site operator for help.');
    return data;
   }
@@ -136,7 +146,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
      setResult(null);
      setScanning(true);
      try{await scan(gateMode)}catch(error){
-      if(alive())setResult({kind:error instanceof UnrecognizedWorkerError?'unrecognized':'retry',text:error instanceof Error?error.message:'Unable to record attendance.'});
+      if(alive())setResult({kind:error instanceof UnrecognizedWorkerError?'unrecognized':'retry',text:error instanceof Error?error.message:'Unable to record attendance.',title:error instanceof UnrecognizedWorkerError?error.title:undefined});
      }finally{
       if(!controller.signal.aborted)setScanning(false);
      }
@@ -193,11 +203,11 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
  return <section className="panel face-camera kiosk-scan">
   <dialog ref={recognitionDialog} className="face-alert" aria-labelledby="scan-unrecognized-title" aria-describedby="scan-unrecognized-message" onClose={()=>setResult(current=>current?.kind==='unrecognized'?null:current)}>
    <TriangleAlert className="scan-warning-icon" size={44} aria-hidden="true"/>
-   <h2 id="scan-unrecognized-title">Worker not recognized</h2>
+   <h2 id="scan-unrecognized-title">{result?.title||'Worker not recognized'}</h2>
    <p id="scan-unrecognized-message">{result?.kind==='unrecognized'?result.text:''}</p>
-   {onEnroll&&<p>Check the selected site. If the worker is already registered there, use Enroll face to check their enrollment.</p>}
-   {onEnroll&&<button className="btn" onClick={onEnroll}>Enroll face</button>}
-   {onRegister&&<button className={onEnroll?'text-btn':'btn'} onClick={onRegister}>Register New Worker</button>}
+   {onEnroll&&result?.title===scanRejectionTitles.mismatch&&<p>Check the selected site. If the worker is already registered there, use Enroll face to check their enrollment.</p>}
+   {onEnroll&&result?.title===scanRejectionTitles.mismatch&&<button className="btn" onClick={onEnroll}>Enroll face</button>}
+   {onRegister&&(result?.title===scanRejectionTitles.mismatch||result?.title===scanRejectionTitles['site-no-workers'])&&<button className={onEnroll?'text-btn':'btn'} onClick={onRegister}>Register New Worker</button>}
    <button className={onEnroll||onRegister?'text-btn':'btn'} onClick={()=>recognitionDialog.current?.close()}>Return to scanner</button>
   </dialog>
   <div className="camera-stage" data-preview={hasPreview?'live':siteId?'waiting':'select-site'} data-camera-error={!!cameraError&&!paused||undefined}>
@@ -235,6 +245,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
   <OfflineFaceReview scans={offline.review}/>
  </section>;
 }
+
 
 
 
