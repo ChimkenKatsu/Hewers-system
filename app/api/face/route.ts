@@ -13,7 +13,7 @@ import {validatePair,matches,distance,FACE_MODEL} from '../../face-math';
 import {applyOperation} from '../../operations';
 import type {State} from '../../model';
 import {recordLunch, scannerActions, type ScannerAction} from '../../lunch-attendance';
-import {applyOfflineOperation} from '../../offline-operations';
+import {applyOfflineOperation,finalizeVerifiedOfflineFace} from '../../offline-operations';
 import {siteSchedule} from '../../shift-policy';
 
 type FaceTemplate = {worker_id: string; descriptor: string};
@@ -61,7 +61,7 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
   const existing=state.offlineAttendance?.find(item=>item.id===p.id);
   if(existing){
    if(existing.source!=='face'||existing.createdById!==access.userId||existing.siteId!==siteId||existing.type!==action||existing.occurredAt!==p.occurredAt)throw Error('CONFLICT: Offline scan ID was reused');
-   return json({queued:true});
+   return json({queued:true,recorded:existing.status==='accepted'});
   }
  }
  const siteExists=typeof siteId==='string'&&state.sites.some(site=>site.id===siteId);
@@ -123,10 +123,15 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
   authorize(access,state,'offline-attendance-request',{workerId:worker.id});
   const next=applyOfflineOperation(state,'offline-attendance-request',{
    id:p.id,workerId:worker.id,type:action,occurredAt:p.occurredAt,
-   schedule:siteSchedule(state,siteId),reason:'Face matched after an offline capture. Verify device time before approval.',
+   schedule:siteSchedule(state,siteId),reason:'Face matched after an offline capture using the device scan time.',
   },access.email,new Date(now).toISOString(),access.userId,true);
-  await commit(ctx,next);
-  return json({queued:true});
+  let confirmed:State;
+  try{confirmed=finalizeVerifiedOfflineFace(next,String(p.id),new Date(now).toISOString());}
+  catch(error){
+   return json({code:'offline-attendance-conflict',error:error instanceof Error?error.message:'The offline scan conflicts with an attendance record.'},422);
+  }
+  await commit(ctx,confirmed);
+  return json({queued:true,recorded:true});
  }
 
  if(action==='lunch-out'||action==='lunch-in'){
@@ -196,6 +201,7 @@ export async function POST(req:Request){
  const {state,attendance}=faceAttendance(ctx,p.workerId,purpose);
  return finish(json({...(await commitAttendancePhoto(ctx,state,attendance,p.photo,purpose)),ok:true,message:'Face matched · attendance recorded as a pilot entry'}),'matched','none');
 }catch(e){return finish(fail(e),'error',scanReason(e))}}
+
 
 
 

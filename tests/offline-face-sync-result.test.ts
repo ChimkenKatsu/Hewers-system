@@ -8,3 +8,4 @@ assert.equal(offlineSyncDisposition(401,null),'retry');
 assert.equal(offlineSyncDisposition(409,null),'retry');
 assert.equal(offlineSyncDisposition(503,null),'retry');
 assert.match(offlineRetryMessage(401),/same account/);
+assert.equal(offlineSyncDisposition(422,{code:'offline-attendance-conflict'}),'rejected');

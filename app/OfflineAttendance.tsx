@@ -22,13 +22,13 @@ export default function OfflineAttendance({data,access,workspaceId,revision,onUp
  const pending=entries.filter(entry=>entry.status==='pending').length;
  return <section className="offline-ui" aria-labelledby="offline-ui-title">
   <header className="offline-ui-header"><div className="offline-ui-heading"><span className="offline-ui-icon"><CloudOff size={21}/></span><div><h2 id="offline-ui-title">Offline attendance</h2><p>Review attendance recorded without an internet connection.</p></div></div><span className="offline-ui-count">{pending} awaiting approval</span></header>
-  <div className="offline-ui-intro"><div className="offline-ui-intro-copy"><Smartphone size={19}/><div><strong>Using the Android app?</strong><p>Offline entries sync when the app reconnects. Another administrator must approve them before they are recorded.</p></div></div><button className="btn secondary" onClick={()=>{const bridge=(window as any).HewersOffline;if(bridge)bridge.postMessage(JSON.stringify({action:'open'}));else setError('The offline log is available in the updated Hewers Android app.')}}>Open offline log</button></div>
+  <div className="offline-ui-intro"><div className="offline-ui-intro-copy"><Smartphone size={19}/><div><strong>Using the Android app?</strong><p>Verified face scans post when the app reconnects. Manual offline entries still need admin approval.</p></div></div><button className="btn secondary" onClick={()=>{const bridge=(window as any).HewersOffline;if(bridge)bridge.postMessage(JSON.stringify({action:'open'}));else setError('The offline log is available in the updated Hewers Android app.')}}>Open offline log</button></div>
   {error&&<div className="offline-ui-alert" role="alert">{error}</div>}
   <OfflineSyncStatus summary={deviceScans}/>
   <div className="offline-ui-list-heading"><h3>Synced entries</h3><span>{entries.length} total</span></div>
   {!entries.length&&<div className="offline-ui-empty"><CloudOff size={24}/><strong>No synced entries yet</strong><p>Entries will appear here after the Android app reconnects.</p></div>}
   <div className="offline-ui-list">{entries.map(r=><article className="offline-ui-card" key={r.id}>
-   <div className="offline-ui-card-head"><span className="offline-ui-person"><UserRound size={18}/></span><div className="offline-ui-person-name"><h4>{data.workers.find(w=>w.id===r.workerId)?.name||'Worker'}</h4><span>{r.type==='out'?'Time Out':scannerActions[r.type]}</span></div><span className={'offline-ui-status '+r.status}>{r.status==='pending'?'Awaiting approval':r.status==='accepted'?'Approved':'Declined'}</span></div>
+   <div className="offline-ui-card-head"><span className="offline-ui-person"><UserRound size={18}/></span><div className="offline-ui-person-name"><h4>{data.workers.find(w=>w.id===r.workerId)?.name||'Worker'}</h4><span>{r.type==='out'?'Time Out':scannerActions[r.type]}</span></div><span className={'offline-ui-status '+r.status}>{r.status==='pending'?'Awaiting approval':r.status==='accepted'?(r.reviewedById==='system:offline-face-sync'?'Posted automatically':'Approved'):'Declined'}</span></div>
    <p className="offline-ui-time"><Clock3 size={15}/>{new Date(r.occurredAt).toLocaleString('en-PH',{timeZone:'Asia/Manila'})} PHT</p>
    <div className="offline-ui-detail"><span>{r.source==='face'?'Face matched · ':''}{r.reason}</span><small>Submitted by {r.createdBy}{r.reviewedBy?' · Reviewed by '+r.reviewedBy:''}</small></div>
    <p className="offline-ui-hint">Device schedule: {r.schedule.start}–{r.schedule.end}{r.schedule.breakStart?' · unpaid break '+r.schedule.breakStart+'–'+r.schedule.breakEnd:''}. Verify the time and attendance before approval.</p>
@@ -36,4 +36,5 @@ export default function OfflineAttendance({data,access,workspaceId,revision,onUp
   </article>)}</div>
  </section>;
 }
+
 

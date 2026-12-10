@@ -51,13 +51,27 @@ try{
  assert.equal(wrongOffline.status,422);
  assert.equal(wrongOffline.code,'worker-other-site');
  assert.match(wrongOffline.error,/Wrong site.*first.*second/);
+ const duplicateShift=await request('/api/face',{...savedScan,siteId:'second'});
+ assert.equal(duplicateShift.status,422,'A second Time In must not create an extra shift');
+ assert.equal(duplicateShift.code,'offline-attendance-conflict');
+ const beforeCleanTest=await request('/api/workspace');
+ const cleanState={...beforeCleanTest.state,attendance:[]};
+ await db.prepare('UPDATE workspaces SET state=? WHERE owner=?').bind(JSON.stringify(cleanState),owner).run();
  const validScan={...savedScan,siteId:'second'};
- assert.equal((await request('/api/face',validScan)).queued,true);
- assert.equal((await request('/api/face',validScan)).queued,true);
+ assert.equal((await request('/api/face',validScan)).recorded,true);
+ assert.equal((await request('/api/face',validScan)).recorded,true);
  const workspace=await request('/api/workspace');
  assert.equal(workspace.state.offlineAttendance.filter(entry=>entry.id===savedScan.id).length,1,'A reconnect retry does not create duplicate attendance');
- assert.equal(workspace.state.offlineAttendance.find(entry=>entry.id===savedScan.id).occurredAt,savedScan.occurredAt,'Preserve the time saved on the phone');
+ const posted=workspace.state.offlineAttendance.find(entry=>entry.id===savedScan.id);
+ assert.equal(posted.status,'accepted');
+ assert.equal(workspace.state.attendance.length,1);
+ assert.equal(workspace.state.attendance[0].timeIn,savedScan.occurredAt,'Preserve the original offline time in the official log');
+ assert.equal(posted.attendanceId,workspace.state.attendance[0].id);
+ const checkout={...validScan,id:crypto.randomUUID(),mode:'out',occurredAt:new Date().toISOString()};
+ assert.equal((await request('/api/face',checkout)).recorded,true);
+ assert.equal((await request('/api/workspace')).state.attendance[0].timeOut,checkout.occurredAt);
  console.log('PASS: archived face excluded from enrollment conflicts and Time In; active duplicates still rejected');
 }finally{await mf.dispose()}
+
 
 

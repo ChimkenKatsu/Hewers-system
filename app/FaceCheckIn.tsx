@@ -116,7 +116,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
    }catch(error){
     if(!(error instanceof ScanConnectionError)||!alive())throw error;
     await saveOfflineFace({owner:workspaceId,userId,siteId,mode:action,occurredAt,frames:pairedFrames});
-    if(alive())setResult({kind:'saved',text:'Face matching and approval follow when the connection returns.'});
+    if(alive())setResult({kind:'saved',text:'Hewers will match and post this scan when the connection returns.'});
    }
   }
 
@@ -244,6 +244,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
   <OfflineSyncStatus summary={offline}/>
  </section>;
 }
+
 
 
 
