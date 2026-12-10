@@ -3,6 +3,7 @@
 import {useEffect,useState} from 'react';
 import {readApiJson} from './api-client';
 import {FACE_MODEL} from './face-math';
+import {offlineSyncDisposition,offlineRetryMessage} from './offline-face-sync-result';
 import type {MotionFrame} from './face-motion';
 import type {ScannerAction} from './lunch-attendance';
 
@@ -11,8 +12,11 @@ type StoredCapture={
  id:string;owner:string;userId:string;siteId:string;occurredAt:string;
  encrypted?:{key:CryptoKey;iv:Uint8Array<ArrayBuffer>;bytes:ArrayBuffer};
  error?:string;
+ retryReason?:string;
 };
 const changed='hewers-offline-face-queue-changed';
+const retry='hewers-offline-face-retry';
+export const retryOfflineFaceSync=()=>window.dispatchEvent(new Event(retry));
 let database:Promise<IDBDatabase>|undefined;
 const syncs=new Map<string,Promise<void>>();
 
@@ -55,27 +59,42 @@ async function flush(owner:string,userId:string,signal:AbortSignal){
  for(const scan of scans){
   if(signal.aborted||!navigator.onLine)return;
   if(!scan.encrypted)continue;
-  const {key,iv,bytes}=scan.encrypted;
-  const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,bytes);
-  const {frames,mode}=JSON.parse(new TextDecoder().decode(decoded)) as Pick<Capture,'frames'|'mode'>;
+  let frames:MotionFrame[], mode:ScannerAction;
+  try {
+   const {key,iv,bytes}=scan.encrypted;
+   const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,bytes);
+   ({frames,mode}=JSON.parse(new TextDecoder().decode(decoded)) as Pick<Capture,'frames'|'mode'>);
+  }catch{
+   const {encrypted:_,retryReason:__,...metadata}=scan;
+   await run('readwrite',store=>store.put({...metadata,error:'This phone could not open the saved scan. Ask an administrator to review the original attendance time.'}));
+   notify();
+   continue;
+  }
   if(signal.aborted)return;
   const response=await fetch('/api/face',{
    method:'POST',headers:{'Content-Type':'application/json','x-workspace-id':owner},
    body:JSON.stringify({action:'kiosk-offline',id:scan.id,owner,userId,siteId:scan.siteId,occurredAt:scan.occurredAt,mode,model:FACE_MODEL,
     samples:frames.map(frame=>frame.descriptor),motion:{frames}}),
    signal:AbortSignal.any([signal,AbortSignal.timeout(15000)]),
-  });
-  const body=await readApiJson<{queued?:boolean;code?:string;error?:string}>(response).catch(()=>null);
-  if(response.ok&&body?.queued===true){
-   await run('readwrite',store=>store.delete(scan.id));
-  }else if(
-   (response.status===403&&body?.code==='offline-site-unavailable')||
-   (response.status===422&&(body?.code==='ambiguous'||body?.code==='mismatch'))
-  ){
-   const {encrypted:_,...metadata}=scan;
-   await run('readwrite',store=>store.put({...metadata,error:body.error||'The face could not be matched.'}));
-  }else{
+  }).catch(()=>null);
+  if(signal.aborted)return;
+  if(!response){
+   await run('readwrite',store=>store.put({...scan,retryReason:'Hewers could not connect. The phone will retry when it has a connection.'}));
+   notify();
    return;
+  }
+  const body=await readApiJson<{queued?:boolean;code?:string;error?:string}>(response).catch(()=>null);
+  const disposition=offlineSyncDisposition(response.status,body);
+  if(disposition==='uploaded'){
+   await run('readwrite',store=>store.delete(scan.id));
+  }else if(disposition==='rejected'){
+   const {encrypted:_,retryReason:__,...metadata}=scan;
+   await run('readwrite',store=>store.put({...metadata,error:body?.error||'The face could not be matched.'}));
+  }else{
+   await run('readwrite',store=>store.put({...scan,retryReason:offlineRetryMessage(response.status)}));
+   notify();
+   if(response.status!==400)return;
+   continue;
   }
   notify();
  }
@@ -92,6 +111,9 @@ export function useOfflineFaceSync(owner:string,userId:string,enabled:boolean){
   };
   window.addEventListener('online',sync);
   window.addEventListener('focus',sync);
+  window.addEventListener(retry,sync);
+  const onVisible=()=>{if(!document.hidden)sync()};
+  document.addEventListener('visibilitychange',onVisible);
   window.addEventListener(changed,sync);
   const interval=setInterval(sync,15000);
   sync();
@@ -100,18 +122,21 @@ export function useOfflineFaceSync(owner:string,userId:string,enabled:boolean){
    clearInterval(interval);
    window.removeEventListener('online',sync);
    window.removeEventListener('focus',sync);
+   window.removeEventListener(retry,sync);
+   document.removeEventListener('visibilitychange',onVisible);
    window.removeEventListener(changed,sync);
   };
  },[owner,userId,enabled]);
 }
 
 export function useOfflineFaceSummary(owner:string,userId:string){
- const [summary,setSummary]=useState({queued:0,review:[] as {id:string;occurredAt:string;error:string}[]});
+ const [summary,setSummary]=useState({queued:0,retryReason:undefined as string|undefined,review:[] as {id:string;occurredAt:string;error:string}[]});
  useEffect(()=>{
   let active=true;
   const refresh=()=>void list(owner,userId).then(scans=>{
    if(active)setSummary({
     queued:scans.filter(scan=>scan.encrypted).length,
+    retryReason:scans.find(scan=>scan.encrypted&&scan.retryReason)?.retryReason,
     review:scans.flatMap(({id,occurredAt,error})=>error?[{id,occurredAt,error}]:[]).sort((a,b)=>a.occurredAt.localeCompare(b.occurredAt)),
    });
   }).catch(()=>{});
@@ -121,3 +146,4 @@ export function useOfflineFaceSummary(owner:string,userId:string){
  },[owner,userId]);
  return summary;
 }
+

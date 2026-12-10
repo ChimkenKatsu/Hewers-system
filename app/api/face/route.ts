@@ -70,7 +70,7 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
  },403);
  if(!siteExists)throw Error('Choose a site for hands-free check-in');
  requireSite(access,siteId);
- if(!offline&&!state.workers.some(worker=>worker.siteId===siteId&&!worker.archivedAt)){
+ if(!state.workers.some(worker=>worker.siteId===siteId&&!worker.archivedAt)){
   return json({code:'site-no-workers',error:'There are no active worker records at the selected site. Choose the correct site or register the worker here first.'},422);
  }
  if(p.action==='kiosk-challenge'){
@@ -108,7 +108,12 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
   if(matches(samples,references))matched=row.worker_id;
  }
  const worker=state.workers.find(w=>w.id===matched&&!w.archivedAt);
- if(worker&&worker.siteId!==siteId&&!offline){
+ if(worker&&worker.siteId!==siteId){
+  if(offline){
+   const selected=state.sites.find(site=>site.id===siteId)!.name;
+   const assigned=hasSite(access,worker.siteId)?state.sites.find(site=>site.id===worker.siteId)?.name:undefined;
+   return json({code:'worker-other-site',error:'Wrong site: this scan was saved for '+selected+', but the worker is registered '+(assigned?'at '+assigned:'at another site')+'. Ask an administrator to review the original scan time.'},422);
+  }
   return json({code:'worker-other-site',error:'This face matched a worker registered at another site. Choose that site or ask your administrator to check the worker’s site assignment.'},422);
  }
  if(!worker||worker.siteId!==siteId)return json({code:'mismatch',error:'No enrolled worker at this site matched. Ask the site operator for help.'},422);
@@ -191,6 +196,7 @@ export async function POST(req:Request){
  const {state,attendance}=faceAttendance(ctx,p.workerId,purpose);
  return finish(json({...(await commitAttendancePhoto(ctx,state,attendance,p.photo,purpose)),ok:true,message:'Face matched · attendance recorded as a pilot entry'}),'matched','none');
 }catch(e){return finish(fail(e),'error',scanReason(e))}}
+
 
 
 

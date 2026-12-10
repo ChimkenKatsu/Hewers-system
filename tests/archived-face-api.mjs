@@ -46,6 +46,18 @@ try{
  const emptySite=await request('/api/face',{action:'kiosk-challenge',siteId:'empty',mode:'in'});
  assert.equal(emptySite.status,422);
  assert.equal(emptySite.code,'site-no-workers');
+ const savedScan={action:'kiosk-offline',id:crypto.randomUUID(),owner,userId:owner,siteId:'first',mode:'in',occurredAt:new Date().toISOString(),model,samples,motion:{frames:[{elapsed:0,eyeRatio:.3,yaw:0,descriptor:sample},{elapsed:400,eyeRatio:.3,yaw:0,descriptor:sample}]}};
+ const wrongOffline=await request('/api/face',savedScan);
+ assert.equal(wrongOffline.status,422);
+ assert.equal(wrongOffline.code,'worker-other-site');
+ assert.match(wrongOffline.error,/Wrong site.*first.*second/);
+ const validScan={...savedScan,siteId:'second'};
+ assert.equal((await request('/api/face',validScan)).queued,true);
+ assert.equal((await request('/api/face',validScan)).queued,true);
+ const workspace=await request('/api/workspace');
+ assert.equal(workspace.state.offlineAttendance.filter(entry=>entry.id===savedScan.id).length,1,'A reconnect retry does not create duplicate attendance');
+ assert.equal(workspace.state.offlineAttendance.find(entry=>entry.id===savedScan.id).occurredAt,savedScan.occurredAt,'Preserve the time saved on the phone');
  console.log('PASS: archived face excluded from enrollment conflicts and Time In; active duplicates still rejected');
 }finally{await mf.dispose()}
+
 

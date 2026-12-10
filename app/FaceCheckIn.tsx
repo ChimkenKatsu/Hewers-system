@@ -9,7 +9,7 @@ import {FACE_MODEL} from './face-math';
 import type {MotionAction} from './face-motion';
 import {scannerActions, type ScannerAction} from './lunch-attendance';
 import {saveOfflineFace,useOfflineFaceSummary} from './offline-face-queue';
-import OfflineFaceReview from './OfflineFaceReview';
+import {OfflineSyncStatus} from './OfflineFaceReview';
 
 type Challenge = {challenge:string; motion:{token:string;actions:MotionAction[]}};
 type ScanResult = {workerName:string;timeIn?:string;alreadyCheckedIn?:boolean;recordedAt?:string;alreadyRecorded?:boolean};
@@ -241,10 +241,10 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
     {!!siteId&&(!cameraError||paused)&&<button className="btn secondary scanner-control" onClick={()=>setPaused(value=>!value)}>{paused?'Resume camera':'Pause camera'}</button>}
    </div>
   </div>
-  {offline.queued>0&&<p className="kiosk-queue">{offline.queued} {offline.queued===1?'scan':'scans'} waiting to sync</p>}
-  <OfflineFaceReview scans={offline.review}/>
+  <OfflineSyncStatus summary={offline}/>
  </section>;
 }
+
 
 
 

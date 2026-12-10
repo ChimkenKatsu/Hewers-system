@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {offlineSyncDisposition,offlineRetryMessage} from '../app/offline-face-sync-result';
+assert.equal(offlineSyncDisposition(200,{queued:true}),'uploaded');
+assert.equal(offlineSyncDisposition(422,{code:'worker-other-site'}),'rejected');
+assert.equal(offlineSyncDisposition(422,{code:'site-no-workers'}),'rejected');
+assert.equal(offlineSyncDisposition(403,{code:'offline-site-unavailable'}),'rejected');
+assert.equal(offlineSyncDisposition(401,null),'retry');
+assert.equal(offlineSyncDisposition(409,null),'retry');
+assert.equal(offlineSyncDisposition(503,null),'retry');
+assert.match(offlineRetryMessage(401),/same account/);
