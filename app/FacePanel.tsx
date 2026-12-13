@@ -1,4 +1,5 @@
 'use client';
+import {openFaceCamera} from './face-client';
 import {useEffect,useRef,useState} from 'react';
 import {Camera,ScanFace,ShieldCheck,ShieldX,Square,CheckCircle2,Trash2} from 'lucide-react';
 import {loadFaceEnrollments,readApiJson} from './api-client';
@@ -44,7 +45,7 @@ export default function FacePanel({data,demo,access,workspaceId,onRecorded,onOpe
  async function start(){setBusy(true);setError('');setStatus('Loading face models…');try{
   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('Use HTTPS or localhost to enable your camera.');
   const apiPromise=loadFaceEngine();apiPromise.catch(()=>{});
-  const media=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+  const media=await openFaceCamera();
   if(!mounted.current){media.getTracks().forEach(t=>t.stop());return}stream.current=media;if(video.current){video.current.srcObject=media;await video.current.play()}setCamera(true);
   await apiPromise;if(!mounted.current)return;setEngine(true);setStatus('Camera ready. Keep your whole face visible, look straight ahead, and hold still.');requestAnimationFrame(()=>promptRef.current?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'}));
  }catch(e:any){stop();setError(e.name==='NotAllowedError'?'Camera permission was denied. Allow camera access in your browser settings, then try again.':e.name==='NotFoundError'?'No camera was found. Open this website on a phone or connect a webcam.':e.name==='NotReadableError'?'Your camera is being used by another app. Close that app and try again.':e.message);setStatus('')}finally{if(mounted.current)setBusy(false)}}

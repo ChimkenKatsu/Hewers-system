@@ -1,4 +1,5 @@
 'use client';
+import {openFaceCamera} from './face-client';
 
 import {useEffect, useRef, useState} from 'react';
 import {ArrowLeft,CheckCircle2,CloudOff,ScanFace,TriangleAlert} from 'lucide-react';
@@ -99,7 +100,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
   async function scan(action:ScannerAction){
    const started=Date.now();
    const challengeRequest=post<Challenge>({action:'kiosk-challenge',mode:action}).then(value=>({value}),error=>({error}));
-   const {frames,samples,photo}=await captureSequence(player!,[],started,setMessage,alive,(action==='in'||action==='out')&&navigator.onLine);
+   const {frames,samples,photo}=await captureSequence(player!,[],started,setMessage,alive,action==='in'||action==='out');
    if(!alive())return;
    const occurredAt=new Date(started+frames[0].elapsed).toISOString();
    const pairedFrames=frames.map(frame=>({...frame,elapsed:frame.elapsed-frames[0].elapsed}));
@@ -115,7 +116,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
     if(alive()&&recordedAt)setResult({kind:'matched',worker:entry.workerName,text:scannerActions[action]+(entry.alreadyRecorded||entry.alreadyCheckedIn?' already recorded':' recorded')+' · '+time.format(new Date(recordedAt))+' PHT'});
    }catch(error){
     if(!(error instanceof ScanConnectionError)||!alive())throw error;
-    await saveOfflineFace({owner:workspaceId,userId,siteId,mode:action,occurredAt,frames:pairedFrames});
+    await saveOfflineFace({owner:workspaceId,userId,siteId,mode:action,occurredAt,frames:pairedFrames,photo});
     if(alive())setResult({kind:'saved',text:'Hewers will match and post this scan when the connection returns.'});
    }
   }
@@ -169,7 +170,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
     // immediately, then surface it through the existing camera error handler.
     void engine.catch(()=>{});
     permissionHint=setTimeout(()=>setMessage('Check your browser’s camera permission prompt.'),3500);
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+    stream=await openFaceCamera();
     clearTimeout(permissionHint);
     if(!alive()){stream.getTracks().forEach(track=>track.stop());return;}
     stream.getVideoTracks()[0]?.addEventListener('ended',()=>{

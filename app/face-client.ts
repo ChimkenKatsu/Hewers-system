@@ -21,19 +21,38 @@ export function loadFaceEngine():Promise<any>{
   await Promise.all([api.nets.ssdMobilenetv1.loadFromUri('/face-models'),api.nets.faceLandmark68Net.loadFromUri('/face-models'),api.nets.faceRecognitionNet.loadFromUri('/face-models')]);
   // Compile the three inference paths before the operator's first capture.
   // This blank local canvas contains no worker image and creates no enrollment.
+  const warm=async()=>{
   const warmup=document.createElement('canvas');warmup.width=640;warmup.height=480;
   await api.detectAllFaces(warmup,new api.SsdMobilenetv1Options(faceDetectionOptions));
   warmup.width=150;warmup.height=150;
   await api.nets.faceLandmark68Net.detectLandmarks(warmup);
   await api.computeFaceDescriptor(warmup);
+  };
+  // Some mobile GPUs initialize WebGL but fail on the first model kernel.
+  try{await warm()}catch(error){
+   if(api.tf.getBackend()!=='webgl'||!await api.tf.setBackend('cpu'))throw error;
+   await api.tf.ready();
+   await warm();
+  }
   return api;
  })().catch(e=>{ready=null;throw e});return ready;
 }
 const captureCanvases=new WeakMap<HTMLVideoElement,HTMLCanvasElement>();
 const fallbackCanvases=new WeakMap<HTMLVideoElement,HTMLCanvasElement>();
 
+export async function openFaceCamera(){
+ const devices=navigator.mediaDevices;
+ try{
+  return await devices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+ }catch(error){
+  if(!['OverconstrainedError','ConstraintNotSatisfiedError','TypeError'].includes((error as Error)?.name))throw error;
+  return devices.getUserMedia({video:{facingMode:'user'},audio:false});
+ }
+}
+
+const preferTiny=new WeakSet<HTMLVideoElement>();
 async function observe(video:HTMLVideoElement,frontal=true){
- if(!video.videoWidth||video.readyState<2)throw Error('Camera is not ready');
+ if(!video.videoWidth||!video.videoHeight||video.readyState<2)throw Error('Camera is not ready');
  const api=await loadFaceEngine();
  let frame=captureCanvases.get(video);
  if(!frame){frame=document.createElement('canvas');captureCanvases.set(video,frame);}
@@ -46,7 +65,19 @@ async function observe(video:HTMLVideoElement,frontal=true){
  context.drawImage(video,0,0,w,h);
  const detect=(input:HTMLCanvasElement)=>api.detectAllFaces(input,new api.SsdMobilenetv1Options(faceDetectionOptions)).withFaceLandmarks();
  const fullFrame=frame,fullContext=context;
- let candidates=await detect(frame);
+ const tiny=async()=>{
+  await loadAlternateDetector(api);
+  const results=await api.detectAllFaces(fullFrame,new api.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.55})).withFaceLandmarks();
+  if(results.length>1)throw Error('Only one person should be visible in the camera');
+  return results;
+ };
+ // Remember the working detector for this preview, reverting on a miss.
+ const tinyFirst=preferTiny.has(video);
+ let candidates=tinyFirst?await tiny():await detect(frame);
+ if(tinyFirst&&!candidates.length){
+  preferTiny.delete(video);
+  candidates=await detect(frame);
+ }
  const side=Math.min(w,h);
  if(candidates.length===0 && Math.max(w,h)/side>=1.15){
   // Retry the same captured frame with a square input so the detector spends
@@ -63,14 +94,11 @@ async function observe(video:HTMLVideoElement,frontal=true){
    context=cropContext;
   }
  }
- if(candidates.length===0){
-  // A separate, lightweight detector can recover frames missed by SSD.
-  // Run the same landmarks, quality checks and identity descriptor afterward.
-  await loadAlternateDetector(api);
+ if(!candidates.length&&!tinyFirst){
   frame=fullFrame;
   context=fullContext;
-  candidates=await api.detectAllFaces(frame,new api.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.55})).withFaceLandmarks();
-  if(candidates.length>1)throw Error('Only one person should be visible in the camera');
+  candidates=await tiny();
+  if(candidates.length===1)preferTiny.add(video);
  }
  // Use the standard detector confidence first. Use more sensitive detections only when no strong face was found.
  const strongFaces=candidates.filter((face:{detection:{score:number}})=>face.detection.score>=0.9);
@@ -87,7 +115,7 @@ async function observe(video:HTMLVideoElement,frontal=true){
  const dist=(a:{x:number;y:number},b:{x:number;y:number})=>Math.hypot(a.x-b.x,a.y-b.y);
  const ear=(e:{x:number;y:number}[])=>(dist(e[1],e[5])+dist(e[2],e[4]))/(2*dist(e[0],e[3]));
  return {eyeRatio:(ear(eyes)+ear(right))/2,yaw:(tip.x-(l.x+r.x)/2)/span,
-  photo:()=>{const canvas=document.createElement('canvas');canvas.width=200;canvas.height=200;const c=canvas.getContext('2d');if(!c)throw Error('Unable to capture attendance photo');const side=Math.max(width,height)*1.35;const x=Math.max(0,Math.min(frame.width-side,left+width/2-side/2)),y=Math.max(0,Math.min(frame.height-side,top+height/2-side/2));c.drawImage(frame,x,y,Math.min(side,frame.width),Math.min(side,frame.height),0,0,200,200);return canvas.toDataURL('image/jpeg',0.75)},
+  photo:()=>{const canvas=document.createElement('canvas');canvas.width=200;canvas.height=200;const c=canvas.getContext('2d');if(!c)throw Error('Unable to capture attendance photo');const side=Math.min(frame.width,frame.height,Math.max(width,height)*1.35);const x=Math.max(0,Math.min(frame.width-side,left+width/2-side/2)),y=Math.max(0,Math.min(frame.height-side,top+height/2-side/2));c.drawImage(frame,x,y,Math.min(side,frame.width),Math.min(side,frame.height),0,0,200,200);return canvas.toDataURL('image/jpeg',0.75)},
   // Match the library's existing Dlib-aligned crop exactly. Only accepted frames
   // run the recognition network; polling frames still detect every visible face.
   describe:async()=>{const [aligned]=await api.extractFaces(frame,[face.landmarks.align(null,{useDlibAlignment:true})]);return Array.from(await api.computeFaceDescriptor(aligned)) as number[];}};

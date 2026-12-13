@@ -1,30 +1,24 @@
 import { attendancePhotoExpires, validateAttendancePhoto, type AttendancePhotoEvent } from './attendance-photo';
-import { eq, sb, usesSupabase } from './supabase-server';
+import { rpc, usesSupabase } from './supabase-server';
 import { commit, type context } from './server-access';
+import {visibleState} from './permissions';
 import type { Attendance, State } from './model';
 
 export async function commitAttendancePhoto(
- ctx: Awaited<ReturnType<typeof context>>, state: State, attendance: Attendance, photo: unknown, event: AttendancePhotoEvent
+ ctx: Awaited<ReturnType<typeof context>>, state: State, attendance: Attendance,
+ photo: unknown, event: AttendancePhotoEvent, capturedAt = new Date().toISOString()
 ) {
- if (photo === undefined || !usesSupabase()) return commit(ctx, state);
- const expiresAt = attendancePhotoExpires(Date.now());
+ const expiresAt=attendancePhotoExpires(Date.parse(capturedAt));
+ if(photo===undefined||!usesSupabase()||Date.parse(expiresAt)<=Date.now())return commit(ctx,state);
+ const photoData = validateAttendancePhoto(photo);
  if(event==='out')attendance.checkoutPhotoExpiresAt=expiresAt;
  else attendance.photoExpiresAt=expiresAt;
- await sb('hewers_attendance_photos', 'POST', {
-  workspace_id: ctx.access.owner,
-  attendance_id: attendance.id,
-  photo_data: validateAttendancePhoto(photo),
-  expires_at: expiresAt, event,
+ const committed = await rpc('hewers_commit_attendance_photo', {
+  p_owner: ctx.access.owner, p_revision: ctx.revision, p_state: state,
+  p_attendance_id: attendance.id, p_event: event, p_photo: photoData, p_expires_at: expiresAt,
  });
- try {
-  return await commit(ctx, state);
- } catch (error) {
-  // Leave uncertain commits intact. Unattached photos cannot be fetched and expire automatically.
-  if (error instanceof Error && error.message.startsWith('CONFLICT:')) {
-   await sb('hewers_attendance_photos?workspace_id='+eq(ctx.access.owner)+'&attendance_id='+eq(attendance.id)+'&event='+eq(event),'DELETE').catch(()=>{});
-  }
-  throw error;
- }
+ if (!committed) throw Error('CONFLICT: Workspace changed. Refresh and try again.');
+ return {state:visibleState(state,ctx.access),revision:ctx.revision+1,actor:ctx.access.email,access:ctx.access};
 }
 
 

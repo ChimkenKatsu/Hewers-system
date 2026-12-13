@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {validateMotion,validateStationary} from '../app/face-motion';
 import {validatePair} from '../app/face-math';
-import {captureDescriptor,captureMotion,captureSequence,inspectCapture,loadFaceEngine} from '../app/face-client';
+import {openFaceCamera,captureDescriptor,captureMotion,captureSequence,inspectCapture,loadFaceEngine} from '../app/face-client';
 // Exercise capture scheduling with a fake engine. This is not a camera accuracy benchmark.
 let detections=0,descriptions=0,aligned=0,canvases=0,frameVersion=0;
 const descriptor=Array(128).fill(.1);
@@ -10,7 +10,8 @@ let queuedDescriptors:number[][]=[];let lastMatchedFrame=0;
 const eye=(x:number,ratio:number)=>[{x:x-10,y:100},{x:x-5,y:100-ratio*10},{x:x+5,y:100-ratio*10},{x:x+10,y:100},{x:x+5,y:100+ratio*10},{x:x-5,y:100+ratio*10}];
 let prompt='',mode='normal';
 let cameraScores=[0.99],alternateScores:number[]=[];
-const api={tf:{setBackend:async()=>true,ready:async()=>{}},nets:Object.fromEntries(['ssdMobilenetv1','tinyFaceDetector','faceLandmark68Net','faceRecognitionNet'].map(n=>[n,{loadFromUri:async()=>{},detectLandmarks:async()=>{}}])),SsdMobilenetv1Options:class{constructor(readonly options:{minConfidence:number}){}},
+let backend="";
+const api={tf:{getBackend:()=>backend,setBackend:async(name:string)=>{backend=name;return true},ready:async()=>{}},nets:Object.fromEntries(['ssdMobilenetv1','tinyFaceDetector','faceLandmark68Net','faceRecognitionNet'].map(n=>[n,{loadFromUri:async()=>{},detectLandmarks:async()=>{if(backend==="webgl")throw Error("Shader unavailable")}}])),SsdMobilenetv1Options:class{constructor(readonly options:{minConfidence:number}){}},
  TinyFaceDetectorOptions:class{constructor(readonly options:{scoreThreshold:number}){}},
  detectAllFaces(input:{width:number;height:number},{options}:{options:{minConfidence?:number;scoreThreshold?:number}}){detections++;return {withFaceLandmarks:async()=>{if(mode==='gpu-error')throw Error('Tensor backend failed');
   // Every other poll deliberately fails the eye/head action; descriptors must
@@ -28,7 +29,20 @@ Object.defineProperty(globalThis,'document',{value:{createElement:()=>{canvases+
 const video={videoWidth:640,videoHeight:480,readyState:2} as HTMLVideoElement;
 const now=Date.now;let clock=100000;Date.now=()=>clock+=200;
 try{
- await loadFaceEngine();assert.equal(descriptions,1,'Recognition is warmed before a real capture');
+ let attempts=0;
+ const devices={getUserMedia:async(options:MediaStreamConstraints)=>{
+  attempts++;
+  if(attempts===1)throw new DOMException('Resolution','OverconstrainedError');
+  assert.deepEqual(options,{video:{facingMode:'user'},audio:false});
+  return {} as MediaStream;
+ }};
+ Object.defineProperty(globalThis,'navigator',{value:{mediaDevices:devices},configurable:true});
+ await openFaceCamera();
+ assert.equal(attempts,2);
+ devices.getUserMedia=async()=>{attempts++;throw new DOMException('Denied','NotAllowedError')};
+ await assert.rejects(openFaceCamera(),/Denied/);
+ assert.equal(attempts,3);
+ await loadFaceEngine();assert.equal(backend,"cpu");assert.equal(descriptions,1,'Recognition is warmed before a real capture');
  await loadFaceEngine();assert.equal(descriptions,1,'Warm-up must run only once per engine');
  detections=0;descriptions=0;canvases=0;
  assert.deepEqual(await captureDescriptor(video),descriptor);
@@ -78,6 +92,9 @@ try{
  cameraScores=[];
  alternateScores=[0.76];
  assert.equal((await inspectCapture(portrait)).ready,true,'Alternate detector recovers a clear face after both SSD attempts miss');
+ const polls=detections;
+ assert.equal((await inspectCapture(portrait)).ready,true);
+ assert.equal(detections-polls,1);
  const alternate=await captureSequence(portrait,[],clock,()=>{},()=>true);
  assert.equal(validateStationary(alternate.frames,alternate.samples,20000),true);
  alternateScores=[0.76,0.61];

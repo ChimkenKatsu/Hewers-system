@@ -130,7 +130,11 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
   catch(error){
    return json({code:'offline-attendance-conflict',error:error instanceof Error?error.message:'The offline scan conflicts with an attendance record.'},422);
   }
-  await commit(ctx,confirmed);
+  if(p.photo!==undefined&&(action==='in'||action==='out')){
+   const receipt=confirmed.offlineAttendance!.find(item=>item.id===p.id)!;
+   const attendance=confirmed.attendance.find(item=>item.id===receipt.attendanceId)!;
+   await commitAttendancePhoto(ctx,confirmed,attendance,p.photo,action,receipt.occurredAt);
+  }else await commit(ctx,confirmed);
   return json({queued:true,recorded:true});
  }
 
