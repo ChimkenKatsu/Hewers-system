@@ -14,7 +14,7 @@ import {OfflineSyncStatus} from './OfflineFaceReview';
 
 type Challenge = {challenge:string; motion:{token:string;actions:MotionAction[]}};
 type ScanResult = {workerName:string;timeIn?:string;alreadyCheckedIn?:boolean;recordedAt?:string;alreadyRecorded?:boolean};
-type ScannerFeedback={kind:'matched'|'saved'|'retry'|'unrecognized';text:string;worker?:string;title?:string};
+type ScannerFeedback={newEntry?:boolean;kind:'matched'|'saved'|'retry'|'unrecognized';text:string;worker?:string;title?:string};
 const time = new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',hour:'numeric',minute:'2-digit'});
 const readyMessage = 'Look straight at the camera and hold still.';
 const stableFaceHoldMs = 400;
@@ -113,7 +113,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
     setMessage('Matching face · '+scannerActions[action]+'…');
     const entry=await post<ScanResult>({action:'kiosk-submit',mode:action,challenge,model:FACE_MODEL,samples,photo,motion:{token:motion.token,frames:pairedFrames}});
     const recordedAt=entry.recordedAt??entry.timeIn;
-    if(alive()&&recordedAt)setResult({kind:'matched',worker:entry.workerName,text:scannerActions[action]+(entry.alreadyRecorded||entry.alreadyCheckedIn?' already recorded':' recorded')+' · '+time.format(new Date(recordedAt))+' PHT'});
+    if(alive()&&recordedAt)setResult({kind:'matched',newEntry:!entry.alreadyRecorded&&!entry.alreadyCheckedIn,worker:entry.workerName,text:scannerActions[action]+(entry.alreadyRecorded||entry.alreadyCheckedIn?' already recorded':' recorded')+' · '+time.format(new Date(recordedAt))+' PHT'});
    }catch(error){
     if(!(error instanceof ScanConnectionError)||!alive())throw error;
     await saveOfflineFace({owner:workspaceId,userId,siteId,mode:action,occurredAt,frames:pairedFrames,photo});
@@ -235,7 +235,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
    <div className="kiosk-feedback"><div role="status">
     {active&&result?.kind==='matched'&&<p className="kiosk-success-title">Face Scanned Successfully</p>}
     {active&&result&&result.kind!=='unrecognized'&&<div className={'kiosk-result '+result.kind}>
-     {result.kind==='matched'?<CheckCircle2 aria-hidden="true"/>:result.kind==='saved'?<CloudOff aria-hidden="true"/>:<TriangleAlert aria-hidden="true"/>}
+     {result.kind==='matched'?<CheckCircle2 className={result.newEntry?"attendance-confirmed":undefined} aria-hidden="true"/>:result.kind==='saved'?<CloudOff aria-hidden="true"/>:<TriangleAlert aria-hidden="true"/>}
      <div><strong>{result.kind==='matched'?result.worker:result.kind==='saved'?'Saved offline':'Scan needs attention'}</strong><span>{result.text}</span></div>
     </div>}
     <p className="kiosk-status">{status}</p></div>

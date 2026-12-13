@@ -54,7 +54,7 @@ export async function saveOfflineFace(capture:Capture){
  notify();
 }
 
-async function flush(owner:string,userId:string,signal:AbortSignal){
+async function flush(owner:string,userId:string,signal:AbortSignal,onUpload:()=>void){
  const scans=(await list(owner,userId)).sort((a,b)=>a.occurredAt.localeCompare(b.occurredAt));
  for(const scan of scans){
   if(signal.aborted||!navigator.onLine)return;
@@ -72,6 +72,7 @@ async function flush(owner:string,userId:string,signal:AbortSignal){
   }
   if(signal.aborted)return;
   const {frames,mode,photo}=saved;
+  onUpload();
   const response=await fetch('/api/face',{
    method:'POST',headers:{'Content-Type':'application/json','x-workspace-id':owner},
    body:JSON.stringify({action:'kiosk-offline',id:scan.id,owner,userId,siteId:scan.siteId,occurredAt:scan.occurredAt,mode,model:FACE_MODEL,
@@ -102,12 +103,14 @@ async function flush(owner:string,userId:string,signal:AbortSignal){
 }
 
 export function useOfflineFaceSync(owner:string,userId:string,enabled:boolean){
+ const [uploading,setUploading]=useState(false);
  useEffect(()=>{
+  setUploading(false);
   if(!owner||!userId||!enabled)return;
   const controller=new AbortController(),scope=JSON.stringify([owner,userId]);
   const sync=()=>{
    if(!navigator.onLine||syncs.has(scope)||controller.signal.aborted)return;
-   const pending=flush(owner,userId,controller.signal).catch(()=>{}).finally(()=>syncs.delete(scope));
+   const pending=flush(owner,userId,controller.signal,()=>{if(!controller.signal.aborted)setUploading(true)}).catch(()=>{}).finally(()=>{syncs.delete(scope);if(!controller.signal.aborted)setUploading(false)});
    syncs.set(scope,pending);
   };
   window.addEventListener('online',sync);
@@ -128,6 +131,7 @@ export function useOfflineFaceSync(owner:string,userId:string,enabled:boolean){
    window.removeEventListener(changed,sync);
   };
  },[owner,userId,enabled]);
+ return uploading;
 }
 
 export function useOfflineFaceSummary(owner:string,userId:string){

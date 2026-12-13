@@ -493,10 +493,8 @@
  .app-shell :is(.mobile-home,.page-heading,.notifications-layout,.mobile-record-list){animation:hewers-enter .25s ease-out both}
  .app-shell :is(.modal,.mobile-record-detail,.worker-profile-dialog,.camera-recovery){animation:hewers-dialog-enter .2s ease-out both}
  .app-shell :is(.toast,.kiosk-result){animation:hewers-enter .22s ease-out both}
- .app-shell :is(.btn,.mobile-main-action,.mobile-worker-row,.mobile-attendance-card,.mobile-material-card,.mobile-tabbar button,.sidebar nav button){
-  transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease;
- }
- .app-shell :is(.btn,.mobile-main-action,.mobile-worker-row,.mobile-attendance-card,.mobile-material-card):active{transform:scale(.985)}
+
+
  @media (hover:hover){
   .app-shell :is(.mobile-worker-row,.mobile-attendance-card,.mobile-material-card):hover{background:#edf4f8}
   .app-shell .btn:hover:not(:disabled){box-shadow:0 4px 12px #00244824}
@@ -584,3 +582,224 @@ img.avatar{object-fit:cover}
 .profile-saved-alert span{font-size:13px}
 .profile-saved-alert button{justify-self:start}
 
+
+/* Attendance navigation and compact actions */
+.app-shell .section-toolbar .attendance-switch{flex-wrap:wrap;overflow:visible}
+.attendance-switch em{font-style:normal}
+.app-shell .tabs .tools-trigger{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.tools-trigger b,.attendance-menu b{border-radius:20px;background:#ffbd12;color:#062845;padding:2px 6px;font-size:11px}
+dialog.attendance-menu{position:fixed;inset:0;margin:auto;width:min(430px,94vw);height:fit-content;max-height:85dvh;padding:0;border:0;border-radius:20px;background:white;color:#062845;box-shadow:0 20px 80px #001a3655;overflow:auto;overscroll-behavior:contain}
+.attendance-menu::backdrop{background:#021d39a6}
+body:has(.attendance-menu[open]){overflow:hidden}
+.attendance-menu>div{padding:12px 18px 18px}
+.attendance-menu header,.attendance-menu button{display:flex;align-items:center;gap:12px}
+.attendance-menu header{justify-content:space-between;padding:4px 0 10px}
+.attendance-menu h2{font-size:19px;margin:0}
+.attendance-menu button{color:inherit;background:white;border:none;text-align:left;padding:0;min-height:44px;min-width:44px;justify-content:center}
+.attendance-menu header button{background:#eff4f9;border-radius:50%}
+.attendance-menu>div>button{width:100%;padding:14px 6px;border-top:1px solid #e1e8f0}
+.attendance-menu button span{display:grid;gap:4px;flex:1;font-size:14px}
+.attendance-menu small{color:#52687d;font-size:12px;line-height:1.4}
+.attendance-menu svg{flex:none}
+.attendance-menu button:is(:hover,[aria-current]){background:#eff6fc}
+.attendance-menu button:focus-visible{outline:3px solid #f5b500;outline-offset:1px}
+@media(max-width:700px){
+ dialog.attendance-menu{margin:auto auto 0;width:100%;max-width:none;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+ .app-shell[data-page="Attendance"] .heading-actions{display:flex;flex-flow:row wrap;gap:8px}
+ .app-shell[data-page="Attendance"] .heading-actions .btn:last-child{flex:0 0 100%}
+ .app-shell[data-page="Attendance"] .heading-actions .btn.secondary{flex:1 1 0;flex-direction:column;min-width:0;min-height:70px;padding:9px 3px;gap:6px;color:#062845;background:white;border:1px solid #cedbe6;border-radius:12px;font-size:12px;box-shadow:0 2px 4px #07234206}
+ .app-shell[data-page="Attendance"] .heading-actions .btn>svg{display:block}
+ .app-shell[data-page="Attendance"] .heading-actions .btn.secondary>svg{color:#125888}
+ .app-shell .section-toolbar .attendance-switch{display:flex;width:100%;padding:4px;gap:3px;background:#e2eaf1;border-radius:12px;flex-wrap:nowrap}
+ .app-shell .section-toolbar .attendance-switch>button{flex:1 1 auto;min-width:0;font-size:12px;white-space:normal;padding:6px 3px;border-radius:9px;gap:4px;background:transparent;line-height:1.35}
+ .app-shell .section-toolbar .attendance-switch>button.selected{background:white;color:#062845;box-shadow:0 2px 5px #04376018}
+ .app-shell .section-toolbar .attendance-switch>.face-tab{display:none}
+ .app-shell[data-page="Attendance"] .filter-group .select-wrap,.app-shell[data-page="Attendance"] .filter-group .date-filter{background:white!important;border-color:#cad8e5!important;min-width:0;width:100%}
+ .app-shell[data-page="Attendance"] .filter-group select{min-width:0}
+ .app-shell[data-page="Attendance"] .section-toolbar{gap:10px;margin-bottom:12px}
+ .app-shell .mobile-tabbar{display:flex}
+ .app-shell .mobile-tabbar button{flex:1 1 0;min-width:0;padding-inline:1px}
+ .app-shell .mobile-tabbar button span{font-size:clamp(10px,2.8vw,12px);line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:365px){.tools-trigger svg{display:none}}
+@media(prefers-reduced-motion:no-preference){
+
+
+ .attendance-menu[open]{animation:hewers-enter .21s ease-out}
+ .attendance-menu[open]::backdrop{animation:hewers-dim .18s ease-out}
+ .app-shell .attendance-records{animation:hewers-enter .18s ease-out}
+
+ @keyframes hewers-dim{from{opacity:0}}
+}
+
+@media(min-width:701px){.attendance-menu>div>button.face-menu-link{display:none}}
+
+/* Keep motion on controls, away from the live camera and its alignment guide. */
+.app-shell :is(.searchbox,.select-wrap):focus-within{
+ box-shadow:0 0 0 3px #1665ae30;
+ border-color:#1665ae!important;
+}
+.app-shell :is(.searchbox input,.select-wrap select):focus-visible{outline:0}
+.app-shell :is(button,a):focus-visible{outline:3px solid #f6ad00;outline-offset:2px}
+.workspace-refresh[aria-busy=true]{color:#0b568e;background:#e1eef9;cursor:progress}
+@media(hover:hover) and (pointer:fine){
+ .app-shell .tabs button:enabled:not(.selected):hover,
+ .app-shell .icon-btn:enabled:hover{background:#f3f8ff;color:#072b4e}
+ .app-shell[data-page="Attendance"] .heading-actions .btn.secondary:enabled:hover,
+ .app-shell .btn.secondary:enabled:hover{border-color:#86accd;background:#f4f9ff;color:#062845}
+ .app-shell .attendance-photo-thumbnail:hover{outline:2px solid #da9900;outline-offset:2px;cursor:zoom-in}
+ .app-shell .searchbox:hover{border-color:#86accd}
+}
+@media(prefers-reduced-motion:no-preference){
+ .app-shell :is(.btn,.icon-btn,.mobile-main-action,.mobile-worker-row,.mobile-attendance-card,.mobile-material-card,.mobile-tabbar button,.sidebar nav button,.quantity-stepper button,.tabs button,.attendance-photo-thumbnail,.daily-actions button,.searchbox,.select-wrap),
+ .attendance-menu button{
+  transition:background-color .16s,color .16s,border-color .16s,box-shadow .16s,transform .16s,scale .13s;
+ }
+ .app-shell :is(.btn,.icon-btn,.mobile-main-action,.mobile-worker-row,.mobile-attendance-card,.mobile-material-card,.mobile-tabbar button,.sidebar nav button,.quantity-stepper button,.tabs button,.daily-actions button):enabled:active,
+ .attendance-menu button:active{scale:.975}
+ .app-shell :is(.sidebar nav button,.mobile-worker-row,.mobile-attendance-card,.tools-trigger)>svg,
+ .attendance-menu button>svg:last-child{transition:translate .17s ease-out,rotate .18s ease-out}
+ .app-shell .mobile-tabbar button.active>svg{animation:hewers-nav-tap .23s ease-out}
+ .app-shell .workspace-refresh[aria-busy=true]>svg{animation:hewers-refresh .85s linear infinite}
+ .app-shell .tabs button.selected{animation:hewers-select .16s ease-out}
+ .app-shell tbody tr{transition:background-color .14s}
+ @media(hover:hover) and (pointer:fine){
+  .app-shell :is(.sidebar nav button:not(.active),.mobile-worker-row,.mobile-attendance-card):enabled:hover>svg:last-of-type,
+  .attendance-menu>div>button:hover>svg:last-child{translate:3px 0}
+  .app-shell .tools-trigger:hover>svg{rotate:12deg}
+  .app-shell .attendance-photo-thumbnail:hover{scale:1.06}
+ }
+ @keyframes hewers-refresh{to{rotate:360deg}}
+ @keyframes hewers-nav-tap{50%{translate:0 -2px;scale:1.08}}
+ @keyframes hewers-select{from{scale:.97}}
+}
+
+/* Workspace status and feedback */
+.connection-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;white-space:nowrap;color:inherit}
+.connection-pill:before{content:"";width:7px;height:7px;background:#18b984;border-radius:50%;box-shadow:0 0 0 3px #18b98420}
+.connection-pill[data-state=wait]:before{background:#ffb511;box-shadow:0 0 0 3px #ffb51120}
+.connection-pill[data-state=busy]:before{background:#459dff}
+.app-shell .top-actions .appearance{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px}
+.counter-final{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.stat-value{font-variant-numeric:tabular-nums}
+.app-shell .refresh-progress{position:fixed;top:0;inset-inline:0;height:4px;background:#e8ab00;z-index:150}
+.app-shell .mobile-tabbar{touch-action:pan-y}
+@media(max-width:1150px){.app-shell .top-actions .timezone,.app-shell .top-actions .top-divider{display:none}}
+@media(max-width:700px){
+ .app-shell .topbar .top-actions{gap:4px;flex-wrap:nowrap;color:white}
+ .app-shell .top-actions .appearance{color:white;background:transparent}
+ .connection-pill{font-size:11px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .attendance-confirmed{animation:confirmed-pop .35s ease-out}
+ .attendance-confirmed :is(path,polyline){stroke-dasharray:40;animation:confirmed-stroke .4s ease-out}
+ .connection-pill[data-state=busy]:before{animation:sync-glow .9s ease-in-out alternate infinite}
+ @keyframes confirmed-stroke{from{stroke-dashoffset:40}to{stroke-dashoffset:0}}
+ @keyframes confirmed-pop{0%{scale:.7}65%{scale:1.14}100%{scale:1}}
+ @keyframes sync-glow{to{box-shadow:0 0 0 5px #459dff45}}
+}
+@media(prefers-reduced-motion:reduce){.skeleton:after,.loading-spinner{animation:none!important}}
+@media screen{
+ .hewers-dark,.hewers-dark .app-shell{color-scheme:dark;--bg:#111318;--surface:#1e2129;--ink:#f6f7fb;--line:#333741;--muted:#b9bfcd}
+ .hewers-dark :is(body,.app-shell,.app-shell main,.app-shell .content,.mobile-home,.mobile-home-body){background:#111318;color:var(--ink)}
+ .hewers-dark .app-shell :is(.panel,.stat,.filterbar,.topbar,.mobile-tabbar,.mobile-recent,.mobile-record-list,.mobile-attendance-card,.mobile-material-card,.mobile-worker-row,.mobile-detail-fact,.modal,.modal-actions,.worker-profile-dialog,.mobile-record-detail,.table-scroll,table,tbody,tr,td,.tabs,.heading-actions .btn.secondary,.btn.secondary,.searchbox,.select-wrap,.date-filter,.daily-actions button),
+ .hewers-dark .attendance-menu,.hewers-dark .attendance-menu button{
+  background:var(--surface)!important;color:var(--ink)!important;border-color:var(--line)!important
+ }
+ .hewers-dark .app-shell :is(input,select,textarea,option,th,.mobile-site,.mobile-tabbar button.active,.tabs button.selected,.stat-icon,.mobile-worker-avatar),
+ .hewers-dark .attendance-menu button:is(:hover,[aria-current]){
+  color:var(--ink)!important;background:#303540!important;border-color:#424753!important
+ }
+ .hewers-dark .app-shell :is(.select-wrap select,.searchbox input){background:transparent!important}
+ .hewers-dark .app-shell :is(.page-heading,.stat,.panel-head,.topbar,.mobile-tabbar,.mobile-recent,.mobile-record-list,.modal,.filterbar,.section-toolbar,.table-scroll,.mobile-home-body) :is(h1,h2,h3,th,strong,label,.stat-value,.mobile-worker-info,.text-btn,.icon-btn,.tabs button,.mobile-tabbar button,.mobile-recent-heading button,.breadcrumb span,.mobile-page-title,.mobile-page-icon){color:var(--ink)}
+ .hewers-dark .app-shell :is(.subtitle,.stat p,.stat-bottom,.mobile-home-date,.mobile-worker-info small,.fineprint,.workspace-status,.mobile-filter-caption,.mobile-site-label,.stat-top,.timezone),
+ .hewers-dark .attendance-menu small{color:var(--muted)}
+ .hewers-dark .app-shell :is(input,textarea)::placeholder{color:#a3aaba}
+ .hewers-dark .app-shell .heading-actions .btn.secondary>svg{color:#8ec8ff}
+ .hewers-dark .app-shell .tabs button.selected{box-shadow:inset 0 -3px #ffb400}
+ .hewers-dark .app-shell :is(.btn:not(.secondary),.mobile-main-action){border-color:#596170}
+ .hewers-dark .app-shell .mobile-tabbar button{color:var(--ink)}
+ .hewers-dark .app-shell .mobile-tabbar button.active svg{color:#ffbe23}
+ .hewers-dark .app-shell .tabs button:not(.selected){color:var(--muted);background:transparent}
+ .hewers-dark .app-shell :is(.tabs button span,.mobile-worker-avatar){background:#363b47;color:var(--ink)}
+ .hewers-dark .app-shell .top-actions .appearance{color:#ffc447}
+}
+
+@media screen{
+ .hewers-dark .app-shell :is(.table-scroll td small,.mobile-record-list small,.mobile-recent small,.mobile-home-date){color:#b9bfcd!important}
+ .hewers-dark .app-shell .top-actions .notification-bell{background:#23262f;color:white;border-color:#393e4b}
+ .hewers-dark .app-shell .section-toolbar .searchbox input,.hewers-dark .app-shell .filter-group .select-wrap select{background:transparent!important}
+ .hewers-dark .app-shell .page-heading :is(.mobile-page-title,.mobile-page-icon),.hewers-dark .app-shell .mobile-tabbar button span{color:#f6f7fb}
+ .hewers-dark .app-shell .mobile-home-body :is(.mobile-recent-heading,.mobile-recent-heading button,.mobile-worker-info strong){color:#f6f7fb}
+ .hewers-dark .app-shell .mobile-site select{color:#f6f7fb!important}
+ .hewers-dark .app-shell .filterbar{border-radius:12px}
+}
+
+@media screen {
+ .hewers-dark .app-shell :is(.mobile-masthead,.mobile-home-header,.sidebar){background:#171a21}
+ .hewers-dark .app-shell .topbar{background:#171a21!important}
+ .hewers-dark .app-shell .top-actions .appearance{color:#ffc447!important}
+ .hewers-dark .app-shell :is(.heading-actions .btn:not(.secondary),.mobile-main-action:not(.inventory)):enabled{
+  background:#ffbd23;color:#221a08;border-color:transparent;box-shadow:0 3px 12px #0002;border-radius:12px
+ }
+ .hewers-dark .app-shell .heading-actions .btn.secondary>svg{color:#a6c9ff}
+ .hewers-dark .app-shell .heading-actions .mobile-enroll-shortcut>svg{color:#69dfc1}
+ .hewers-dark .app-shell .heading-actions .btn.secondary:first-child>svg{color:#ffcb60}
+ .hewers-dark .app-shell .mobile-home-actions .inventory{background:#282c36;color:#fff}
+ .hewers-dark .app-shell .tabs button.selected{box-shadow:0 1px 5px #0003;color:#ffcd60!important}
+ .hewers-dark .app-shell .mobile-tabbar button.active{background:transparent!important}
+ .hewers-dark .app-shell .mobile-tabbar button.active span{color:#ffcb52}
+ .hewers-dark .app-shell .mobile-tabbar button:not(.active) :is(svg,span){color:#afb5c3}
+ .hewers-dark .app-shell :is(.mobile-attendance-card,.mobile-worker-row) .mobile-worker-avatar{background:#263b40!important;color:#80e6cf!important}
+ .hewers-dark .app-shell .section-toolbar .searchbox{border-radius:12px}
+ .hewers-dark .app-shell .mobile-attendance-card{border-radius:14px}
+ .hewers-dark .app-shell .mobile-attendance-card>svg{color:#afb5c3}
+ .hewers-dark .app-shell .tabs .tools-trigger{color:#c6ccd9}
+ .hewers-dark .app-shell :is(.searchbox,.select-wrap):focus-within{box-shadow:0 0 0 2px #ffc447}
+ .hewers-dark .app-shell .mobile-masthead-meta{color:#bdc2ce;font-size:11px}
+ .hewers-dark .app-shell .mobile-masthead-meta>span:last-child{color:#f1f2f7;font-weight:600}
+ .hewers-dark .attendance-menu::backdrop{background:#07080bb8}
+ .hewers-dark .attendance-menu>div>button>svg:first-child{color:#ffca54}
+ @media(max-width:700px){
+  .hewers-dark .app-shell .mobile-masthead{border-bottom:1px solid var(--line)}
+  .hewers-dark .app-shell:not([data-mobile-scanner]) .mobile-masthead>img{margin-bottom:16px}
+  .hewers-dark .app-shell[data-page] .content>.filterbar{background:transparent!important}
+  .hewers-dark .app-shell .mobile-dashboard-toggle{background:#1e2129;color:#f6f7fb;border-color:#393e4b}
+  .hewers-dark .app-shell[data-page] .topbar{background:#171a21!important}
+  .hewers-dark .app-shell[data-page] .heading-actions .mobile-enroll-shortcut>svg{color:#69dfc1}
+  .hewers-dark .app-shell[data-page] .mobile-record-list .mobile-attendance-card .mobile-worker-avatar{background:#263b40!important;color:#80e6cf!important}
+  .hewers-dark .app-shell .mobile-record-list .mobile-attendance-card{border-radius:14px}
+  .hewers-dark .app-shell .mobile-record-list .mobile-attendance-card small{color:#bbc2d0!important}
+  .hewers-dark .app-shell .filter-group .select-wrap,.hewers-dark .app-shell .filter-group .date-filter{background:#1e2129!important;border:1px solid #383c48!important;border-radius:12px!important}
+  .hewers-dark .app-shell .mobile-filter-caption{margin-bottom:3px}
+  .hewers-dark .app-shell .section-toolbar .attendance-switch{background:#1b1e25!important}
+  .hewers-dark .app-shell .mobile-tabbar button.active:after{bottom:7px;height:2px;width:20px}
+ }
+ @media(hover:hover) and (pointer:fine){
+  .hewers-dark .app-shell .heading-actions .btn:not(.secondary):enabled:hover{background:#ffd062}
+  .hewers-dark .app-shell :is(.heading-actions .btn.secondary,.tabs button,.icon-btn,.mobile-attendance-card):enabled:hover,
+  .hewers-dark .app-shell .table-scroll tbody tr:hover td{background:#303540!important;color:#fff!important}
+ }
+}
+@media screen and (prefers-reduced-motion:no-preference){
+ .theme-changing .app-shell :is(main,.content,.topbar,.mobile-masthead,.mobile-tabbar,.sidebar,.panel,.stat,button,input,select,.tabs,.searchbox,.select-wrap,.mobile-record-list,.mobile-home,.mobile-home-body,.mobile-home-header,th,td,h1,strong,span){
+  transition:background-color .2s ease,color .16s ease,border-color .2s ease,box-shadow .2s ease!important
+ }
+ .theme-changing .appearance svg{animation:theme-turn .23s ease-out}
+ @keyframes theme-turn{from{rotate:-35deg;scale:.8}}
+}
+
+@media(min-width:701px) and (max-width:1100px){
+ .app-shell .topbar{padding-inline:14px;gap:10px;flex-wrap:wrap;height:auto;min-height:64px;padding-block:8px}
+ .app-shell .topbar .top-actions{gap:6px;flex-wrap:wrap}
+ .app-shell .topbar .breadcrumb{min-width:0}
+ .app-shell .topbar .breadcrumb>span{display:none}
+}
+@media(max-width:700px){
+ .app-shell[data-page="Materials"] .section-toolbar .tabs{display:flex;flex-wrap:wrap;width:100%;overflow:visible}
+ .app-shell[data-page="Materials"] .section-toolbar .tabs button{flex:1 1 0;min-width:0;white-space:normal;padding:6px 4px;line-height:1.4}
+}
+@media screen{
+ .hewers-dark .app-shell :is(.mobile-record-empty,.mobile-report-finder p,.table-scroll td small,.profile-settings label,.profile-settings label small,.profile-settings p){color:#b9bfcd!important}
+ .hewers-dark .app-shell .topbar .avatar,.hewers-dark .app-shell .table-scroll td .avatar{color:#d2e7ff;background-color:#30455a}
+}
