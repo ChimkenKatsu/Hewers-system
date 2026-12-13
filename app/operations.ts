@@ -1,6 +1,6 @@
 import {applyOfflineOperation} from './offline-operations';
 import {recordPastShifts} from './past-attendance';
-import {checkShiftEntry,shiftTime,REGULAR_END,overtimeApprovalStatus,validateSchedule,recordSchedule} from './shift-policy';
+import {checkOpenShift,checkShiftEntry,shiftTime,REGULAR_END,overtimeApprovalStatus,validateSchedule,recordSchedule} from './shift-policy';
 import {day} from './model';
 import type {State} from './model';
 import {applyReviewOperation,reviewActions} from './review-operations';
@@ -68,6 +68,7 @@ export function applyOperation(original:State,action:string,p:any,actor:string,n
   const w=s.workers.find(x=>x.id===p.workerId);if(!w)throw Error('Select a valid worker');
   if(w.archivedAt)throw Error('This worker is archived. Restore them before recording attendance');
   const open=s.attendance.find(x=>x.workerId===w.id&&!x.timeOut);
+  if(open&&(p.type==='in'||p.type==='out'))checkOpenShift(open.timeIn,now,p.type);
   if(p.type==='in'){if(open)throw Error('This worker already has an open attendance record');const entry=checkShiftEntry(s,w.id,now);if(entry.approval)entry.approval.usedAttendanceId=id;s.attendance.push({schedule:structuredClone(entry.schedule),shiftKind:entry.kind,overtimeApprovalId:entry.approval?.id,shiftEndAt:new Date(shiftTime(day(now),entry.approval?.endTime||entry.schedule.end)).toISOString(),id,workerId:w.id,siteId:w.siteId,timeIn:now,timeOut:null,method:'Manual',note:text(p.note,'manual attendance reason',500)});message=w.name+' checked in (manual)';}
   else if(p.type==='out'){if(!open)throw Error('This worker has no open attendance record');open.timeOut=now;open.timeOutMethod='Manual';message=w.name+' checked out (manual)';}
   else throw Error('Invalid attendance action');

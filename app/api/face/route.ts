@@ -1,5 +1,5 @@
 import {commitAttendancePhoto} from '../../attendance-photo-server';
-import {checkShiftEntry} from '../../shift-policy';
+import {checkOpenShift,checkShiftEntry} from '../../shift-policy';
 import {recordDiagnostic,diagnosticId} from '../../scan-diagnostics-server';
 import {scanReason} from '../../scan-reasons';
 import {motionChallenge,checkMotion} from '../../face-motion-server';
@@ -151,6 +151,7 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
   await commitAttendancePhoto(ctx,recorded.state,recorded.attendance,p.photo,'out');
   return json({workerName:worker.name,recordedAt:recorded.attendance.timeOut});
  }
+ if(open)checkOpenShift(open.timeIn,new Date(now).toISOString(),'in');
  if(open)return json({workerName:worker.name,timeIn:open.timeIn,alreadyCheckedIn:true});
  const recorded=faceAttendance(ctx,worker.id,'in');
  await commitAttendancePhoto(ctx,recorded.state,recorded.attendance,p.photo,'in');
@@ -173,7 +174,8 @@ export async function POST(req:Request){
  if(purpose==='remove'){if(usesSupabase())await sb('hewers_face_enrollments?workspace_id='+eq(ctx.access.owner)+'&worker_id='+eq(p.workerId),'DELETE');else await env.DB!.prepare('DELETE FROM face_templates WHERE owner=? AND worker_id=?').bind(ctx.access.owner,p.workerId).run();return json({ok:true,message:'Enrollment removed'})}
  if(p.action==='challenge'||p.action==='submit'){
   access=ctx.access;const worker=ctx.state.workers.find(w=>w.id===p.workerId)!;report={id:diagnosticId(p.attemptId),workerId:p.workerId,siteId:worker.siteId,purpose,outcome:'error',reason:'server',source:'server'};
-  const open=ctx.state.attendance.some(a=>a.workerId===p.workerId&&!a.timeOut);
+  const open=ctx.state.attendance.find(a=>a.workerId===p.workerId&&!a.timeOut);
+  if(open&&(purpose==='in'||purpose==='out'))checkOpenShift(open.timeIn,new Date().toISOString(),purpose);
   if((purpose==='in'&&open)||(purpose==='out'&&!open))return finish(json({error:open?'This worker is already checked in. Choose Time out.':'This worker has no open check-in. Choose Time in.',code:'duplicate'},409),'rejected','duplicate');
  }
  if(p.action==='challenge'){

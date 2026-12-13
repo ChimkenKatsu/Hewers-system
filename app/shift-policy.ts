@@ -48,9 +48,19 @@ export function checkShiftEntry(state:State,workerId:string,now:string){
  const records=state.attendance.filter(a=>a.workerId===workerId&&day(a.timeIn)===date);
  const regular=records.find(a=>a.shiftKind!=='overtime');
  const schedule=regular?recordSchedule(regular):siteSchedule(state,worker?.siteId||'');
- if(state.attendance.some(a=>a.workerId===workerId&&!a.timeOut))throw Error('This worker already has an open attendance record');
+ const open=state.attendance.find(a=>a.workerId===workerId&&!a.timeOut);
+ if(open){checkOpenShift(open.timeIn,now,'in');throw Error('This worker already has an open attendance record');}
  if(!records.length)return {kind:'regular' as const,schedule};
  const approval=regular?.timeOut&&state.overtimeApprovals?.find(a=>a.workerId===workerId&&a.siteId===worker?.siteId&&a.date===date&&overtimeApprovalStatus(a,time)==='Available'&&time>=Date.parse(a.approvedAt)&&time>=shiftTime(date,schedule.end)&&time<shiftTime(date,a.endTime));
  if(!approval)throw Error('Regular attendance is already recorded today. Use a correction for an accidental checkout, or ask an administrator to approve overtime after the scheduled shift.');
  return {kind:'overtime' as const,approval,schedule};
+}
+
+export function checkOpenShift(timeIn:string, eventTime:string, action:'in'|'out'){
+ const start=day(timeIn);
+ if(start===day(eventTime))return;
+ // Allow overnight checkouts, but never silently close a multi-day shift.
+ if(action==='in'||Date.parse(eventTime)-Date.parse(timeIn)>=86400000){
+  throw Error('Time In from '+start+' is still open. No new attendance was saved. Ask an administrator to correct the earlier shift before scanning again.');
+ }
 }

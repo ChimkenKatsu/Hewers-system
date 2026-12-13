@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {emptyState} from '../app/model';
 import {applyOperation} from '../app/operations';
-import {attendanceShift,checkShiftEntry} from '../app/shift-policy';
+import {checkOpenShift,attendanceShift,checkShiftEntry} from '../app/shift-policy';
 import {authorize,visibleState,type Access} from '../app/permissions';
 import {missingTimeouts} from '../app/attendance-reminders';
 import {googleRows} from '../app/google-export';
@@ -45,3 +45,9 @@ assert.throws(()=>checkShiftEntry(state,'w',time('20:11')),/already recorded/);
 assert.equal(checkShiftEntry(state,'w',time('08:00','2026-11-11')).kind,'regular');
 const rows=googleRows(state).Attendance;assert.equal(rows[2][rows[0].indexOf('Shift')],'Overtime');assert.equal(rows[2][rows[0].indexOf('Overtime approval ID')],overtime.overtimeApprovalId);
 console.log('PASS: PHT regular hours, late arrival, repeat denial, admin/site scope, one-use overtime, expiry/revocation, actual checkout, reminders and exports');
+
+const oldIn=time('17:53','2026-12-10');
+assert.throws(()=>checkOpenShift(oldIn,time('22:10','2026-12-13'),'in'),/2026-12-10/);
+assert.throws(()=>checkOpenShift(oldIn,time('22:12','2026-12-13'),'out'),/2026-12-10/);
+checkOpenShift(oldIn,time('01:00','2026-12-11'),'out');
+checkOpenShift(oldIn,time('22:00','2026-12-10'),'out');

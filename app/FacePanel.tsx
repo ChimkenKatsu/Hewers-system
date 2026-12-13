@@ -7,7 +7,7 @@ import {scanReason} from './scan-reasons';
 import type {State} from './model';
 import type {Access} from './permissions';
 import {can} from './permissions';
-import {checkShiftEntry} from './shift-policy';
+import {checkOpenShift,checkShiftEntry} from './shift-policy';
 import {FACE_MODEL,validatePair} from './face-math';
 import {loadFaceEngine,captureSequence,inspectCapture} from './face-client';
 import {autoEnrollmentGate,autoEnrollmentAllowed,autoAttendanceAllowed} from './auto-enrollment';
@@ -71,7 +71,7 @@ export default function FacePanel({data,demo,access,workspaceId,onRecorded,onOpe
   captureInFlight.current=false;if(mounted.current){setBusy(false);setSending(false);setCapturing(false)}}}
  async function remove(){setBusy(true);setError('');try{const r=await fetch('/api/face',{method:'POST',headers,body:JSON.stringify({purpose:'remove',workerId})});const b:any=await readApiJson<any>(r);if(!r.ok)throw Error(b.error);setStatus('Face enrollment removed. Attendance history remains.');setRemoveConfirm(false);setEnrollments(list=>list.filter(item=>item.workerId!==workerId));setPurpose('enroll');setConsent(false)}catch(e:any){setError(e.message)}finally{setBusy(false)}}
  const openAttendance=data.attendance.find(a=>a.workerId===workerId&&!a.timeOut),invalidAction=purpose==='in'?!!openAttendance:purpose==='out'?!openAttendance:false;
- let shiftError='';if(workerId&&!openAttendance&&purpose==='in'){try{checkShiftEntry(data,workerId,new Date().toISOString())}catch(e){shiftError=e instanceof Error?e.message:'Check overtime approval'}}
+ let shiftError='';if(openAttendance&&(purpose==='in'||purpose==='out')){try{checkOpenShift(openAttendance.timeIn,new Date().toISOString(),purpose)}catch(e){shiftError=e instanceof Error?e.message:'Review earlier attendance'}}if(workerId&&!openAttendance&&purpose==='in'){try{checkShiftEntry(data,workerId,new Date().toISOString())}catch(e){shiftError=e instanceof Error?e.message:'Check overtime approval'}}
  const enrolled=enrollments.some(e=>e.workerId===workerId),allowed=can(access,purpose==='enroll'?'face-enroll':'face-check');
  const automaticMode=purpose==='enroll'?autoEnroll&&!enrolled:autoAttendance&&enrolled;
  useEffect(()=>{const common={demo,ready,camera,engine,busy,alert:!!alert,workerId,purpose,consent,paused:autoPaused,enrolled,allowed};automatic.current={eligible:autoEnrollmentAllowed({...common,enabled:autoEnroll})||autoAttendanceAllowed({...common,enabled:autoAttendance,validAction:!invalidAction&&!shiftError}),submit};});
