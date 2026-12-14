@@ -1,3 +1,4 @@
+import {scanAddress} from '../../scan-address';
 import {commitAttendancePhoto} from '../../attendance-photo-server';
 import {validateLocation} from '../../scan-location';
 import {finishMorning,checkOpenShift,checkShiftEntry} from '../../shift-policy';
@@ -181,6 +182,11 @@ export async function POST(req:Request){
  try{
  originCheck(req);if(Number(req.headers.get('content-length'))>120000)throw Error('Request too large');
  const p=await req.json() as any,ctx=await context(req);
+ if(p.action==='scan-address'){
+  if(!can(ctx.access,'face-check'))throw Error('FORBIDDEN: Attendance permission required');
+  validateLocation(p.location,Date.now());
+  return json({lines:await scanAddress(p.location)});
+ }
  if(p.action==='kiosk-challenge'||p.action==='kiosk-submit'||p.action==='kiosk-offline')return await kioskCheckIn(ctx,p);
  const purpose=p.purpose;if(!['enroll','in','out','remove'].includes(purpose))throw Error('Invalid face operation');
  authorize(ctx.access,ctx.state,purpose==='enroll'?'face-enroll':purpose==='remove'?'face-delete':'face-check',{workerId:p.workerId});

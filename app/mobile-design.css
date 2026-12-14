@@ -807,3 +807,24 @@ body:has(.attendance-menu[open]){overflow:hidden}
 .kiosk-top-overlay .scan-notice{display:block;margin:4px auto;color:#062845;background:#fffffff2;font-size:12px;line-height:1.4;max-width:360px;border-radius:6px;padding:4px}
 .kiosk-top-overlay .select-wrap select{max-width:none}
 .hewers-dark .app-shell .kiosk-top-overlay .select-wrap{color:#f6f7fb!important}
+
+.scan-permission{box-sizing:border-box;width:min(100%,480px);margin:16px auto;padding:20px;display:grid;gap:12px;overflow-wrap:anywhere}
+.scan-permission :is(h2,p){margin:0;line-height:1.45}
+.scan-permission h2{font-size:21px}
+.scan-permission .text-btn{justify-self:start}
+.scan-permission .btn{width:100%;min-height:48px}
+.scan-permission .location-help{border-left:3px solid #e2a500;padding:10px 12px;background:#ffbd0014;font-size:14px}
+.scan-permission .location-help p{margin-top:8px}
+@media(max-width:700px){
+ .app-shell .kiosk-scan .camera-stage:not([data-preview="select-site"]) .kiosk-feedback{grid-template-columns:minmax(0,1fr);gap:6px;text-align:center}
+ .kiosk-scan .kiosk-feedback .scanner-control{justify-self:center}
+}
+
+dialog.attendance-location{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(390px,calc(100vw - 32px));max-height:85dvh;overflow:auto;border:0;border-radius:18px;padding:24px;background:#fff;color:#072844;box-shadow:0 16px 60px #031b3240;text-align:left}
+dialog.attendance-location::backdrop{background:#031b3299}
+.attendance-location h2{font-size:21px;line-height:1.25;margin:12px 0}
+.attendance-location p,.attendance-location .location-instructions{font-size:15px;line-height:1.5;margin:10px 0}
+.attendance-location .location-instructions{border-left:3px solid #efb500;padding-left:12px}
+.attendance-location button{display:flex;width:100%;justify-content:center;min-height:44px;margin-top:8px}
+.attendance-location .text-btn{color:inherit}
+@media(prefers-color-scheme:dark){dialog.attendance-location{background:#14283a;color:#f6faff}}

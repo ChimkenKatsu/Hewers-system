@@ -2,6 +2,7 @@
 
 import {useState} from 'react';
 import FaceCheckIn from './FaceCheckIn';
+import LocationPrompt from './LocationPrompt';
 import type {OfflineWorkspace as Snapshot} from './offline-workspace';
 import {useOfflineFaceSummary} from './offline-face-queue';
 import {OfflineSyncStatus} from './OfflineFaceReview';
@@ -21,6 +22,7 @@ export default function OfflineWorkspace({snapshot,busy,onReconnect}:{
   return <main className="workspace-gate">
     <img src="/hewers-logo.png" alt="Hewers Manpower Services"/>
     <section className="panel">
+      {snapshot.face&&<LocationPrompt/>}
       <h1>Hewers offline</h1>
       <p>Attendance can be captured on this device. Reconnect to open live workspace records and Payroll.</p>
       <OfflineSyncStatus summary={summary}/>

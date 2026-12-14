@@ -1,4 +1,5 @@
 'use client';
+import {locationGranted,hasLocationGrant} from './LocationPrompt';
 import {openFaceCamera} from './face-client';
 
 import {useEffect, useRef, useState} from 'react';
@@ -8,7 +9,7 @@ import {autoEnrollmentGate} from './auto-enrollment';
 import {captureSequence, inspectCapture, loadFaceEngine} from './face-client';
 import {FACE_MODEL} from './face-math';
 import type {MotionAction} from './face-motion';
-import {locateScan,stampScan} from './scan-location';
+import {locateScan,stampScan,lookupAddress} from './scan-location';
 import {scannerActions, type ScannerAction} from './lunch-attendance';
 import {saveOfflineFace,useOfflineFaceSummary} from './offline-face-queue';
 import {OfflineSyncStatus} from './OfflineFaceReview';
@@ -32,6 +33,27 @@ class UnrecognizedWorkerError extends Error {
 }
 
 export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBack, onEnroll, onRegister}: {workspaceId:string;userId:string;siteId:string;siteName:string;onBack?:()=>void;onEnroll?:()=>void;onRegister?:()=>void}){
+ const [locationReady,setLocationReady]=useState(false);
+ const [locating,setLocating]=useState(false);
+ const [locationError,setLocationError]=useState('');
+ async function requestLocation(){
+  setLocating(true);
+  setLocationError('');
+  try{await locateScan();locationGranted();setLocationReady(true)}
+  catch(error){setLocationError(error instanceof Error?error.message:'Turn on Location and try again.')}
+  finally{setLocating(false)}
+ }
+ useEffect(()=>{
+  let cancelled=false;
+  const ready=()=>setLocationReady(true);
+  window.addEventListener('hewers-location-ready',ready);
+  if(hasLocationGrant())ready();
+  else if(siteId && navigator.permissions?.query)
+   navigator.permissions.query({name:'geolocation'}).then(permission=>{
+    if(!cancelled&&permission.state==='granted')setLocationReady(true);
+   }).catch(()=>{ /* WebViews may only support a direct request. */ });
+  return()=>{cancelled=true;window.removeEventListener('hewers-location-ready',ready)};
+ },[siteId]);
  const offline=useOfflineFaceSummary(workspaceId,userId);
  const video=useRef<HTMLVideoElement>(null);
  const recognitionDialog=useRef<HTMLDialogElement>(null);
@@ -62,7 +84,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
 
  useEffect(()=>{
   const player=video.current;
-  if(!siteId||!visible||paused||!player)return;
+  if(!locationReady||!siteId||!visible||paused||!player)return;
   const controller=new AbortController();
   let stream:MediaStream|undefined;
   let timer:ReturnType<typeof setTimeout>;
@@ -100,15 +122,26 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
 
   async function scan(action:ScannerAction){
    setMessage('Getting location for the attendance photo...');
-   const location=await locateScan();
+   const location=await locateScan().catch(error=>{
+    if(!controller.signal.aborted){
+     setLocationError(error.message);
+     setLocationReady(false);
+     setPreview(false);
+     setResult(null);
+     setScanning(false);
+    }
+    return null;
+   });
+   if(!location)return;
    if(!alive())return;
    const started=Date.now();
+   const address=lookupAddress(location,workspaceId);
    const challengeRequest=post<Challenge>({action:'kiosk-challenge',mode:action}).then(value=>({value}),error=>({error}));
    const {frames,samples,photo:raw}=await captureSequence(player!,[],started,setMessage,alive,true);
    if(!alive())return;
    const captured=started+frames[frames.length-1].elapsed;
    const occurredAt=new Date(captured).toISOString();
-   const photo=await stampScan(raw,location,captured,scannerActions[action],siteName);
+   const photo=await stampScan(raw,location,captured,scannerActions[action],siteName,await address);
    if(!alive())return;
    const pairedFrames=frames.map(frame=>({...frame,elapsed:frame.elapsed-frames[0].elapsed}));
    try{
@@ -201,13 +234,25 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
   }
   void start();
   return stop;
- },[workspaceId,userId,siteId,visible,paused,retry]);
+ },[workspaceId,userId,siteId,visible,paused,retry,locationReady]);
 
  const active=!!siteId&&visible&&!paused;
  const hasPreview=active&&preview;
  const status=!siteId?'Select a site above to start the camera.'
   :paused?'Camera paused.':!visible?'Camera waits for the check-in screen to be visible.'
   :cameraError?cameraError:message;
+ if(siteId&&!locationReady)return <section className="panel scan-permission" aria-labelledby="location-title">
+  {onBack&&<button type="button" className="text-btn" onClick={onBack}><ArrowLeft size={16}/> Attendance</button>}
+  <strong>{siteName}</strong>
+  <h2 id="location-title">Allow location for attendance</h2>
+  <p>Hewers stamps your time and location on attendance photos. Online, it sends GPS coordinates to Photon for a nearby address. Offline, it shows the city.</p>
+  <div role="status">{locationError&&<div className="location-help">
+   <strong>{locationError}</strong>
+   {locationError.startsWith('Allow location')&&<p>On Android, open Settings → Apps → Hewers → Permissions → Location. Choose “Allow only while using the app”. In Chrome, open the site settings and allow Location. If Hewers has no Location option, update the app or use Chrome.</p>}
+  </div>}</div>
+  <button type="button" className="btn" disabled={locating} onClick={requestLocation}>{locating?'Finding location…':locationError?'Retry location':'Allow location'}</button>
+  <OfflineSyncStatus summary={offline}/>
+ </section>;
  return <section className="panel face-camera kiosk-scan">
   <dialog ref={recognitionDialog} className="face-alert" aria-labelledby="scan-unrecognized-title" aria-describedby="scan-unrecognized-message" onClose={()=>setResult(current=>current?.kind==='unrecognized'?null:current)}>
    <TriangleAlert className="scan-warning-icon" size={44} aria-hidden="true"/>
@@ -238,7 +283,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
       {(['in','morning-out','out'] as const).map(action=><option key={action} value={action}>{scannerActions[action]}</option>)}
      </select>
     </label>}
-    <small className="scan-notice">{mode==='morning-out'?'Ends morning duty. No afternoon expected. ':''}Location required. Photos show the city or municipality.</small>
+    {mode==='morning-out'&&<small className="scan-notice">Morning only · No afternoon duty</small>}
    </div>
    <div className="kiosk-feedback"><div role="status">
     {active&&result?.kind==='matched'&&<p className="kiosk-success-title">Face Scanned Successfully</p>}

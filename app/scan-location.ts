@@ -18,7 +18,20 @@ export function locateScan():Promise<ScanLocation>{
  });
 }
 
-export async function stampScan(photo:string|undefined,fix:ScanLocation,at:number,action:string,site:string){
+export async function lookupAddress(location:ScanLocation,workspaceId:string):Promise<string[]>{
+ if(!navigator.onLine)return [];
+ try{
+  const response=await fetch('/api/face',{method:'POST',headers:{'Content-Type':'application/json','x-workspace-id':workspaceId},
+   body:JSON.stringify({action:'scan-address',location}),signal:AbortSignal.timeout(4000)});
+  if(response.ok){
+   const {lines}=await response.json() as {lines?:unknown};
+   if(Array.isArray(lines)&&lines.length===3&&lines.every(v=>typeof v==='string'))return lines;
+  }
+ }catch{ /* Use offline city boundaries. */ }
+ return [];
+}
+
+export async function stampScan(photo:string|undefined,fix:ScanLocation,at:number,action:string,site:string,lines:string[]=[]){
  validateLocation(fix,at);
  if(!photo)throw Error('No attendance photo. Retry the scan.');
  const {municipality}=await import('./municipality');
@@ -28,15 +41,26 @@ export async function stampScan(photo:string|undefined,fix:ScanLocation,at:numbe
  image.src=photo;
  await image.decode();
  const canvas=document.createElement('canvas');
- canvas.width=320;canvas.height=400;
+ canvas.width=320;canvas.height=480;
  const ctx=canvas.getContext('2d');
  if(!ctx)throw Error('Cannot prepare the attendance photo. Retry.');
  ctx.drawImage(image,0,0,320,320);
- ctx.fillStyle='#101923';ctx.fillRect(0,320,320,80);
- const time=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true}).format(at);
- ctx.fillStyle='#ffca4f';ctx.font='bold 16px sans-serif';ctx.fillText(time,9,341,302);
- ctx.fillStyle='white';ctx.font='15px sans-serif';ctx.fillText(action+' | '+site,9,365,302);
- ctx.fillText(city+', Philippines',9,388,302);
+ const address=lines.length?[lines[0]?'Near '+lines[0]:'',lines[1]?.includes(city)?lines[1]:[lines[1],city].filter(Boolean).join(', '),lines[2]].filter(Boolean):[city+', Philippines','City only · Street unavailable'];
+ ctx.fillStyle='#0a2035';ctx.fillRect(0,320,320,160);
+ const format=(options:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',...options}).format(at);
+ ctx.fillStyle='white';ctx.font='bold 26px sans-serif';
+ ctx.fillText(format({hour:'numeric',minute:'2-digit',hour12:true}),10,354,133);
+ ctx.fillStyle='#ffbf00';ctx.fillRect(152,330,3,33);
+ ctx.font='bold 14px sans-serif';
+ ctx.fillText(format({month:'short',day:'numeric',year:'numeric'}),165,343,145);
+ ctx.fillStyle='white';ctx.font='13px sans-serif';
+ ctx.fillText(format({weekday:'long'}),165,361,145);
+ ctx.font='bold 14px sans-serif';
+ ctx.fillText(action+' | '+site,10,385,300);
+ ctx.font='14px sans-serif';
+ address.forEach((line,i)=>ctx.fillText(line,10,406+i*18,300));
+ ctx.fillStyle='#c6d8eb';ctx.font='12px sans-serif';
+ ctx.fillText('GPS ±'+Math.round(fix.accuracy)+' m'+(lines.length?'  ·  © OpenStreetMap contributors':''),10,469,300);
  for(const quality of [.86,.74,.6,.45]){
   const result=canvas.toDataURL('image/jpeg',quality);
   if(result.startsWith('data:image/jpeg;')&&result.length<86000)return result;

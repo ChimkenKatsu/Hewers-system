@@ -12,6 +12,7 @@
 .attendance-photo-thumbnail img {
  display: block;
  object-fit: cover;
+ object-position: center top;
  border-radius: inherit;
 }
 .attendance-photo-thumbnail > span {
