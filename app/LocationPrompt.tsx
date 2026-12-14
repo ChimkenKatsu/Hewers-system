@@ -45,7 +45,7 @@ export default function LocationPrompt(){
  return <dialog ref={ref} className="attendance-location" aria-labelledby="location-heading">
   <MapPin size={26} aria-hidden="true"/>
   <h2 id="location-heading">Allow location for attendance?</h2>
-  <p>Hewers needs your location for time-in and time-out photos. Online, it sends GPS coordinates to Photon for a nearby address. Offline, photos show the city.</p>
+  <p>Hewers needs your location for time-in and time-out photos. Online, it sends GPS coordinates to Photon for a nearby address. Offline, photos show the city and barangay where mapped.</p>
   <div role="status">{error&&<div className="location-instructions">
    <strong>{error}</strong>
    {/blocked|Allow location/.test(error)&&<p>On Android, open Settings → Apps → Hewers → Permissions → Location. Allow access while using the app. In Chrome, allow Location in the site settings.</p>}

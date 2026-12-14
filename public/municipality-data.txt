@@ -4,3 +4,4 @@ https://data.humdata.org/dataset/philippines-administrative-levels-0-to-3
 https://www.geoboundaries.org/api/current/gbOpen/PHL/ADM3/
 Creative Commons Attribution 3.0 IGO https://creativecommons.org/licenses/by/3.0/igo/
 Adapted from simplified polygons. Split multipolygons, rounded to 1/100000 degree, flattened rings and added bounding boxes for offline lookup.
+Barangay polygons for Iligan, Butuan and Nabunturan: NAMRIA and PSA via https://github.com/faeldon/philippines-json-maps (medres 0.01), CC BY 3.0 IGO https://creativecommons.org/licenses/by/3.0/igo/ . Same transformations as above. Boundaries are approximate.

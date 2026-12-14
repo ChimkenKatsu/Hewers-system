@@ -34,7 +34,7 @@ export async function lookupAddress(location:ScanLocation,workspaceId:string):Pr
 export async function stampScan(photo:string|undefined,fix:ScanLocation,at:number,action:string,site:string,lines:string[]=[]){
  validateLocation(fix,at);
  if(!photo)throw Error('No attendance photo. Retry the scan.');
- const {municipality}=await import('./municipality');
+ const {municipality,barangay}=await import('./municipality');
  const city=municipality(fix.latitude,fix.longitude);
  if(!city)throw Error('Cannot determine the city or municipality. Move to a clearer location and try again.');
  const image=new Image();
@@ -45,7 +45,12 @@ export async function stampScan(photo:string|undefined,fix:ScanLocation,at:numbe
  const ctx=canvas.getContext('2d');
  if(!ctx)throw Error('Cannot prepare the attendance photo. Retry.');
  ctx.drawImage(image,0,0,320,320);
- const address=lines.length?[lines[0]?'Near '+lines[0]:'',lines[1]?.includes(city)?lines[1]:[lines[1],city].filter(Boolean).join(', '),lines[2]].filter(Boolean):[city+', Philippines','City only · Street unavailable'];
+ const village=fix.accuracy<=75?barangay(fix.latitude,fix.longitude):null;
+ const address=[
+  lines[0]?'Near '+lines[0]:'',
+  village?'Approx. Brgy. '+village+', '+city:lines[1]?.includes(city)?lines[1]:[lines[1],city].filter(Boolean).join(', '),
+  lines[2]||'Philippines'
+ ].filter(Boolean);
  ctx.fillStyle='#0a2035';ctx.fillRect(0,320,320,160);
  const format=(options:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',...options}).format(at);
  ctx.fillStyle='white';ctx.font='bold 26px sans-serif';
