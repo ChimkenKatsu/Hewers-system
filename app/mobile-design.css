@@ -803,3 +803,7 @@ body:has(.attendance-menu[open]){overflow:hidden}
  .hewers-dark .app-shell :is(.mobile-record-empty,.mobile-report-finder p,.table-scroll td small,.profile-settings label,.profile-settings label small,.profile-settings p){color:#b9bfcd!important}
  .hewers-dark .app-shell .topbar .avatar,.hewers-dark .app-shell .table-scroll td .avatar{color:#d2e7ff;background-color:#30455a}
 }
+
+.kiosk-top-overlay .scan-notice{display:block;margin:4px auto;color:#062845;background:#fffffff2;font-size:12px;line-height:1.4;max-width:360px;border-radius:6px;padding:4px}
+.kiosk-top-overlay .select-wrap select{max-width:none}
+.hewers-dark .app-shell .kiosk-top-overlay .select-wrap{color:#f6f7fb!important}

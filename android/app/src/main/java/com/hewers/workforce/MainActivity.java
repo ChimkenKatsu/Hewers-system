@@ -37,7 +37,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
 public class MainActivity extends ComponentActivity {
-    private static final int CAMERA = 10, PHOTO = 11, EXPORT = 12, NOTIFICATIONS = 13;
+    private static final int CAMERA = 10, PHOTO = 11, EXPORT = 12, NOTIFICATIONS = 13, LOCATION = 14;
+    private android.webkit.GeolocationPermissions.Callback locationCallback;
+    private String locationOrigin;
     private OfflineAttendance offline;
     private android.net.ConnectivityManager.NetworkCallback offlineNetwork;
     private WebView web;
@@ -83,6 +85,20 @@ public class MainActivity extends ComponentActivity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onProgressChanged(WebView view,int value) {progress.setProgress(value);}
+            @Override public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback callback) {
+                if (!AppPolicy.isAppUrl(origin) || !AppPolicy.isAppUrl(web.getUrl()) || locationCallback != null) {
+                    callback.invoke(origin,false,false);
+                    return;
+                }
+                if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED) {
+                    callback.invoke(origin,true,false);
+                    return;
+                }
+                locationOrigin=origin;
+                locationCallback=callback;
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},LOCATION);
+            }
+            @Override public void onGeolocationPermissionsHidePrompt(){locationCallback=null;locationOrigin=null;}
             @Override public void onPermissionRequest(PermissionRequest request) { runOnUiThread(() -> { if(!AppPolicy.isAppUrl(request.getOrigin().toString())||!AppPolicy.isAppUrl(web.getUrl())||!AppPolicy.cameraOnly(request.getResources())){request.deny();return;} if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else{if(pendingCamera!=null)pendingCamera.deny();pendingCamera=request;requestPermissions(new String[]{Manifest.permission.CAMERA},CAMERA);} }); }
             @Override public void onPermissionRequestCanceled(PermissionRequest request){if(pendingCamera==request)pendingCamera=null;}
             @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params) { if(!AppPolicy.isAppUrl(view.getUrl()))return false;if(photoCallback!=null)photoCallback.onReceiveValue(null);photoCallback=callback;Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("image/*");intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp"});try{startActivityForResult(intent,PHOTO);}catch(ActivityNotFoundException e){photoCallback.onReceiveValue(null);photoCallback=null;toast("No photo picker is available on this phone.");}return true; }
@@ -120,10 +136,18 @@ public class MainActivity extends ComponentActivity {
     private void toast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
     private void openExternal(String raw){if(!AppPolicy.isExternalHttps(raw))return;try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(raw)));}catch(ActivityNotFoundException e){toast("Install a browser to open this link.");}}
     private void goBack(){if(offline.close())return;if(web.canGoBack())web.goBack();else moveTaskToBack(true);}
-    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){super.onRequestPermissionsResult(code,permissions,results);if(code==NOTIFICATIONS&&results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED&&AppPolicy.isAppUrl(web.getUrl()))web.evaluateJavascript("window.dispatchEvent(new Event('hewers-push-ready'))",null);if(code==CAMERA&&pendingCamera!=null){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED&&AppPolicy.isAppUrl(web.getUrl()))pendingCamera.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else pendingCamera.deny();pendingCamera=null;}}
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){super.onRequestPermissionsResult(code,permissions,results);if(code==LOCATION && locationCallback!=null){
+            boolean allowed=AppPolicy.isAppUrl(web.getUrl()) && AppPolicy.isAppUrl(locationOrigin)
+                && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;
+            locationCallback.invoke(locationOrigin,allowed,false);
+            locationCallback=null;
+            locationOrigin=null;
+            return;
+        }
+        if(code==NOTIFICATIONS&&results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED&&AppPolicy.isAppUrl(web.getUrl()))web.evaluateJavascript("window.dispatchEvent(new Event('hewers-push-ready'))",null);if(code==CAMERA&&pendingCamera!=null){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED&&AppPolicy.isAppUrl(web.getUrl()))pendingCamera.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else pendingCamera.deny();pendingCamera=null;}}
     @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if(code==PHOTO&&photoCallback!=null){Uri uri=result==RESULT_OK&&data!=null?data.getData():null;String type=uri!=null?getContentResolver().getType(uri):null;photoCallback.onReceiveValue(uri!=null&&"content".equals(uri.getScheme())&&type!=null&&(type.equals("image/jpeg")||type.equals("image/png")||type.equals("image/webp"))?new Uri[]{uri}:null);photoCallback=null;}if(code==EXPORT){byte[] bytes=pendingExport;pendingExport=null;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&bytes!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out==null)throw new java.io.IOException();out.write(bytes);toast("File saved.");}catch(Exception e){toast("The file could not be saved. Try exporting again.");}}}}
     @Override protected void onSaveInstanceState(Bundle out){web.saveState(out);super.onSaveInstanceState(out);}
     @Override protected void onPause(){web.onPause();CookieManager.getInstance().flush();super.onPause();}
     @Override protected void onResume(){offline.sync();super.onResume();if(web!=null)web.onResume();}
-    @Override protected void onDestroy(){if(offlineNetwork!=null)((android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(offlineNetwork);if(photoCallback!=null)photoCallback.onReceiveValue(null);if(pendingCamera!=null)pendingCamera.deny();if(web!=null){web.stopLoading();web.destroy();}pendingExport=null;super.onDestroy();}
+    @Override protected void onDestroy(){locationCallback=null;locationOrigin=null;if(offlineNetwork!=null)((android.net.ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(offlineNetwork);if(photoCallback!=null)photoCallback.onReceiveValue(null);if(pendingCamera!=null)pendingCamera.deny();if(web!=null){web.stopLoading();web.destroy();}pendingExport=null;super.onDestroy();}
 }

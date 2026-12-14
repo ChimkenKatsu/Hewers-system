@@ -8,6 +8,7 @@ import {autoEnrollmentGate} from './auto-enrollment';
 import {captureSequence, inspectCapture, loadFaceEngine} from './face-client';
 import {FACE_MODEL} from './face-math';
 import type {MotionAction} from './face-motion';
+import {locateScan,stampScan} from './scan-location';
 import {scannerActions, type ScannerAction} from './lunch-attendance';
 import {saveOfflineFace,useOfflineFaceSummary} from './offline-face-queue';
 import {OfflineSyncStatus} from './OfflineFaceReview';
@@ -98,11 +99,17 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
   }
 
   async function scan(action:ScannerAction){
+   setMessage('Getting location for the attendance photo...');
+   const location=await locateScan();
+   if(!alive())return;
    const started=Date.now();
    const challengeRequest=post<Challenge>({action:'kiosk-challenge',mode:action}).then(value=>({value}),error=>({error}));
-   const {frames,samples,photo}=await captureSequence(player!,[],started,setMessage,alive,action==='in'||action==='out');
+   const {frames,samples,photo:raw}=await captureSequence(player!,[],started,setMessage,alive,true);
    if(!alive())return;
-   const occurredAt=new Date(started+frames[0].elapsed).toISOString();
+   const captured=started+frames[frames.length-1].elapsed;
+   const occurredAt=new Date(captured).toISOString();
+   const photo=await stampScan(raw,location,captured,scannerActions[action],siteName);
+   if(!alive())return;
    const pairedFrames=frames.map(frame=>({...frame,elapsed:frame.elapsed-frames[0].elapsed}));
    try{
     const response=await challengeRequest;
@@ -111,12 +118,12 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
     if(motion.actions.length)throw Error('The scanner requires an updated capture mode.');
     if(!alive())return;
     setMessage('Matching face · '+scannerActions[action]+'…');
-    const entry=await post<ScanResult>({action:'kiosk-submit',mode:action,challenge,model:FACE_MODEL,samples,photo,motion:{token:motion.token,frames:pairedFrames}});
+    const entry=await post<ScanResult>({action:'kiosk-submit',mode:action,challenge,model:FACE_MODEL,samples,location,photo,motion:{token:motion.token,frames:pairedFrames}});
     const recordedAt=entry.recordedAt??entry.timeIn;
-    if(alive()&&recordedAt)setResult({kind:'matched',newEntry:!entry.alreadyRecorded&&!entry.alreadyCheckedIn,worker:entry.workerName,text:scannerActions[action]+(entry.alreadyRecorded||entry.alreadyCheckedIn?' already recorded':' recorded')+' · '+time.format(new Date(recordedAt))+' PHT'});
+    if(alive()&&recordedAt)setResult({kind:'matched',newEntry:!entry.alreadyRecorded&&!entry.alreadyCheckedIn,worker:entry.workerName,text:scannerActions[action]+(entry.alreadyRecorded||entry.alreadyCheckedIn?' already recorded':' recorded')+' · '+time.format(new Date(recordedAt))});
    }catch(error){
     if(!(error instanceof ScanConnectionError)||!alive())throw error;
-    await saveOfflineFace({owner:workspaceId,userId,siteId,mode:action,occurredAt,frames:pairedFrames,photo});
+    await saveOfflineFace({owner:workspaceId,userId,siteId,mode:action,occurredAt,frames:pairedFrames,location,photo});
     if(alive())setResult({kind:'saved',text:'Hewers will match and post this scan when the connection returns.'});
    }
   }
@@ -221,16 +228,17 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
      {siteId&&siteName&&<strong className="kiosk-site-name">{siteName}</strong>}
     </div>
     <h2 id="hands-free-check-in-heading" tabIndex={-1}>Hands-free attendance</h2>
-    {siteId&&<label className="select-wrap">Attendance action
+    {siteId&&<label className="select-wrap">Action
      <select value={mode} disabled={active&&scanning} onChange={event=>{
       const action=event.target.value as ScannerAction;
       activeMode.current=action;
       setMode(action);
       setResult(null);
      }}>
-      {(['in','out'] as const).map(action=><option key={action} value={action}>{scannerActions[action]}</option>)}
+      {(['in','morning-out','out'] as const).map(action=><option key={action} value={action}>{scannerActions[action]}</option>)}
      </select>
     </label>}
+    <small className="scan-notice">{mode==='morning-out'?'Ends morning duty. No afternoon expected. ':''}Location required. Photos show the city or municipality.</small>
    </div>
    <div className="kiosk-feedback"><div role="status">
     {active&&result?.kind==='matched'&&<p className="kiosk-success-title">Face Scanned Successfully</p>}

@@ -7,7 +7,8 @@ import {offlineSyncDisposition,offlineRetryMessage} from './offline-face-sync-re
 import type {MotionFrame} from './face-motion';
 import type {ScannerAction} from './lunch-attendance';
 
-type Capture={owner:string;userId:string;siteId:string;mode:ScannerAction;occurredAt:string;frames:MotionFrame[];photo?:string};
+import type {ScanLocation} from './scan-location';
+type Capture={location?:ScanLocation;owner:string;userId:string;siteId:string;mode:ScannerAction;occurredAt:string;frames:MotionFrame[];photo?:string};
 type StoredCapture={
  id:string;owner:string;userId:string;siteId:string;occurredAt:string;
  encrypted?:{key:CryptoKey;iv:Uint8Array<ArrayBuffer>;bytes:ArrayBuffer};
@@ -45,11 +46,11 @@ const list=(owner:string,userId:string)=>run<StoredCapture[]>('readonly',store=>
 const notify=()=>window.dispatchEvent(new Event(changed));
 
 export async function saveOfflineFace(capture:Capture){
- const {frames,mode,photo,...metadata}=capture;
+ const {frames,mode,photo,location,...metadata}=capture;
  const encoder=new TextEncoder();
  const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
  const iv=crypto.getRandomValues(new Uint8Array(12));
- const bytes=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,encoder.encode(JSON.stringify({frames,mode,photo})));
+ const bytes=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,encoder.encode(JSON.stringify({frames,mode,photo,location})));
  await run('readwrite',store=>store.add({id:crypto.randomUUID(),...metadata,encrypted:{key,iv,bytes}}));
  notify();
 }
@@ -59,7 +60,7 @@ async function flush(owner:string,userId:string,signal:AbortSignal,onUpload:()=>
  for(const scan of scans){
   if(signal.aborted||!navigator.onLine)return;
   if(!scan.encrypted)continue;
-  let saved:Pick<Capture,'frames'|'mode'|'photo'>;
+  let saved:Pick<Capture,'frames'|'mode'|'photo'|'location'>;
   try {
    const {key,iv,bytes}=scan.encrypted;
    const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,bytes);
@@ -71,12 +72,12 @@ async function flush(owner:string,userId:string,signal:AbortSignal,onUpload:()=>
    continue;
   }
   if(signal.aborted)return;
-  const {frames,mode,photo}=saved;
+  const {frames,mode,photo,location}=saved;
   onUpload();
   const response=await fetch('/api/face',{
    method:'POST',headers:{'Content-Type':'application/json','x-workspace-id':owner},
    body:JSON.stringify({action:'kiosk-offline',id:scan.id,owner,userId,siteId:scan.siteId,occurredAt:scan.occurredAt,mode,model:FACE_MODEL,
-    samples:frames.map(frame=>frame.descriptor),motion:{frames},photo}),
+    samples:frames.map(frame=>frame.descriptor),motion:{frames},location,photo}),
    signal:AbortSignal.any([signal,AbortSignal.timeout(15000)]),
   }).catch(()=>null);
   if(signal.aborted)return;
@@ -93,9 +94,9 @@ async function flush(owner:string,userId:string,signal:AbortSignal,onUpload:()=>
    const {encrypted:_,retryReason:__,...metadata}=scan;
    await run('readwrite',store=>store.put({...metadata,error:body?.error||'The face could not be matched.'}));
   }else{
-   await run('readwrite',store=>store.put({...scan,retryReason:offlineRetryMessage(response.status)}));
+   await run('readwrite',store=>store.put({...scan,retryReason:body?.code==='location-required'?body.error:offlineRetryMessage(response.status)}));
    notify();
-   if(response.status!==400)return;
+   if(response.status!==400&&body?.code!=='location-required')return;
    continue;
   }
   notify();

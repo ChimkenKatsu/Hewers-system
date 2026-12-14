@@ -27,3 +27,4 @@ export async function runAttendanceReminders(dryRun=false,now=Date.now()){
  }
  return result;
 }
+

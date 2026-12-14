@@ -36,7 +36,7 @@ try{
  assert.equal((await req('/api/workspace')).state.attendance.length,0);
  result=await req('/api/face','GET',null,'hewers-integration-staff');assert.equal(result.enrollments.length,1);assert.ok(!JSON.stringify(result).includes('descriptor'));
  challenge=await req('/api/face','POST',{action:'challenge',purpose:'in',workerId:workerA},'hewers-integration-staff');
- submission={action:'submit',purpose:'in',workerId:workerA,model,samples:[other,other],motion:motionProof(challenge,other),challenge:challenge.challenge};assert.equal((await req('/api/face','POST',submission,'hewers-integration-staff')).status,422);
+ submission={location:{timestamp:Date.now(),latitude:8.95,longitude:125.5,accuracy:12},action:'submit',purpose:'in',workerId:workerA,model,samples:[other,other],motion:motionProof(challenge,other),challenge:challenge.challenge};assert.equal((await req('/api/face','POST',submission,'hewers-integration-staff')).status,422);
  assert.equal((await req('/api/workspace')).state.attendance.length,0);
  challenge=await req('/api/face','POST',{action:'challenge',purpose:'in',workerId:workerA},'hewers-integration-staff');
  result=await req('/api/face','POST',{...submission,samples:[sample,sample],motion:motionProof(challenge,sample),challenge:challenge.challenge},'hewers-integration-staff');assert.equal(result.status,200,JSON.stringify(result));assert.equal(result.state.attendance[0].method,'Face-assisted pilot');
@@ -71,14 +71,14 @@ try{
  const proof=motionProof(c,sample);
  if(mode==='tampered')proof.token=proof.token.slice(0,-1)+(proof.token.endsWith('A')?'B':'A');
  if(mode==='substitution')proof.frames[1].descriptor=other;
- const denied=await req('/api/face','POST',{action:'submit',purpose:'in',workerId:workerA,model,samples:[sample,sample],challenge:c.challenge,...(mode==='missing'?{}:{motion:proof})});assert.equal(denied.status,400,JSON.stringify(denied));
+ const denied=await req('/api/face','POST',{location:{timestamp:Date.now(),latitude:8.95,longitude:125.5,accuracy:12},action:'submit',purpose:'in',workerId:workerA,model,samples:[sample,sample],challenge:c.challenge,...(mode==='missing'?{}:{motion:proof})});assert.equal(denied.status,400,JSON.stringify(denied));
  }
  assert.equal((await req('/api/workspace')).state.attendance.length,1,'Rejected motion must not add attendance');
 
  // Stationary captures intentionally need no blink/head action, but still match the enrolled identity.
  const still=await req('/api/face','POST',{action:'challenge',purpose:'in',workerId:workerA});assert.equal(still.status,200);assert.equal(still.motion.captureMode,'pair');assert.deepEqual(still.motion.actions,[]);
  const stillProof=motionProof(still,sample);assert.equal(stillProof.frames.length,2);
- const stillResult=await req('/api/face','POST',{action:'submit',purpose:'in',workerId:workerA,model,samples:[sample,sample],challenge:still.challenge,motion:stillProof});assert.equal(stillResult.status,200,JSON.stringify(stillResult));
+ const stillResult=await req('/api/face','POST',{location:{timestamp:Date.now(),latitude:8.95,longitude:125.5,accuracy:12},action:'submit',purpose:'in',workerId:workerA,model,samples:[sample,sample],challenge:still.challenge,motion:stillProof});assert.equal(stillResult.status,200,JSON.stringify(stillResult));
   // Throughput limits isolate repeated attempts for one worker while keeping an operator ceiling.
  const batchOwner='isolated-batch-owner';await req('/api/workspace','GET',null,batchOwner,batchOwner);
  const batchState={sites:[{id:'batch-site',name:'Batch site',location:'Test'}],workers:Array.from({length:8},(_,i)=>({id:'batch-worker-'+i,name:'Worker '+i,trade:'Mason',siteId:'batch-site'})),materials:[],attendance:[],movements:[],photos:[],audit:[]};

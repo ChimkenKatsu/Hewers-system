@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {finishMorning,attendanceHours} from '../app/shift-policy';
+import {validateLocation} from '../app/scan-location';
+import type {Attendance} from '../app/model';
+const date='2026-12-14T';
+const at=(time:string)=>date+time+':00+08:00';
+const record:Attendance={id:'a',workerId:'w',siteId:'s',method:'test',note:'',timeIn:at('07:30'),timeOut:at('11:30'),schedule:{start:'07:30',end:'17:00',breakStart:'11:30',breakEnd:'13:00'}};
+const half=structuredClone(record);
+finishMorning(half);
+assert.equal(half.schedule?.end,'11:30');
+assert.equal(attendanceHours(half).workedMinutes,240);
+assert.equal(attendanceHours(half).undertimeMinutes,0);
+assert.equal(attendanceHours(record).undertimeMinutes,240);
+assert.equal(attendanceHours({...half,timeOut:at('11:00')}).undertimeMinutes,30);
+assert.throws(()=>finishMorning({...record,timeOut:at('16:00')}));
+assert.throws(()=>finishMorning({...record,lunchOut:at('11:15')}));
+assert.throws(()=>finishMorning({...record,shiftKind:'overtime'}));
+const timestamp=Date.parse(at('07:30'));
+const fix={latitude:8.95,longitude:125.5,accuracy:15,timestamp};
+validateLocation(fix,timestamp);
+for(const bad of [undefined,null,{...fix,accuracy:0},{...fix,longitude:181},{...fix,timestamp:timestamp-61000}])assert.throws(()=>validateLocation(bad,timestamp));
+
+import {municipality} from '../app/municipality';
+assert.equal(municipality(8.95,125.5),'Butuan City');
+assert.equal(municipality(0,0),null);
+assert.match(municipality(7.07,125.61)||'',/Davao/);

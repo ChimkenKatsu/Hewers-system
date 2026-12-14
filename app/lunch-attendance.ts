@@ -1,7 +1,7 @@
 import {day, type State} from './model';
 import {recordSchedule, shiftTime} from './shift-policy';
 
-export const scannerActions = {in:'Time In', out:'Time Out', 'lunch-out':'Lunch Out', 'lunch-in':'Return from Lunch'} as const;
+export const scannerActions = {in:'Time In', out:'Time Out', 'morning-out':'Morning Out (half day)', 'lunch-out':'Lunch Out', 'lunch-in':'Return from Lunch'} as const;
 export type ScannerAction = keyof typeof scannerActions;
 
 export function recordLunch(state:State, workerId:string, action:'lunch-out'|'lunch-in', now:string, actor:string, allowClosed=false){

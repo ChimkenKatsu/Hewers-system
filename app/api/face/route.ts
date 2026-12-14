@@ -1,5 +1,6 @@
 import {commitAttendancePhoto} from '../../attendance-photo-server';
-import {checkOpenShift,checkShiftEntry} from '../../shift-policy';
+import {validateLocation} from '../../scan-location';
+import {finishMorning,checkOpenShift,checkShiftEntry} from '../../shift-policy';
 import {recordDiagnostic,diagnosticId} from '../../scan-diagnostics-server';
 import {scanReason} from '../../scan-reasons';
 import {motionChallenge,checkMotion} from '../../face-motion-server';
@@ -54,8 +55,9 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
  const db=env.DB!;
  const mode=p.mode??'in';
  if(typeof mode!=='string'||!Object.hasOwn(scannerActions,mode))throw Error('Choose a valid scanner action.');
- const action=mode as ScannerAction;
- const purpose='kiosk-'+action;
+ const morning=mode==='morning-out';
+ const action=morning?'out':mode as Exclude<ScannerAction,'morning-out'>;
+ const purpose='kiosk-'+mode;
  const now=Date.now();
  if(offline){
   const existing=state.offlineAttendance?.find(item=>item.id===p.id);
@@ -118,6 +120,11 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
  }
  if(!worker||worker.siteId!==siteId)return json({code:'mismatch',error:'No enrolled worker at this site matched. Ask the site operator for help.'},422);
  authorize(access,state,'face-check',{workerId:worker.id});
+ try{
+  validateLocation(p.location,offline?Date.parse(String(p.occurredAt)):now);
+ }catch{
+  return json({code:'location-required',error:'Missing or stale location. Update Hewers, enable Location and retry. Older saved scans need manual review.'},422);
+ }
 
  if(offline){
   authorize(access,state,'offline-attendance-request',{workerId:worker.id});
@@ -129,6 +136,11 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
   try{confirmed=finalizeVerifiedOfflineFace(next,String(p.id),new Date(now).toISOString());}
   catch(error){
    return json({code:'offline-attendance-conflict',error:error instanceof Error?error.message:'The offline scan conflicts with an attendance record.'},422);
+  }
+  if(morning){
+   const receipt=confirmed.offlineAttendance!.find(item=>item.id===p.id)!;
+   try{finishMorning(confirmed.attendance.find(item=>item.id===receipt.attendanceId)!)}
+   catch(error){return json({code:'offline-attendance-conflict',error:(error as Error).message},422)}
   }
   if(p.photo!==undefined&&(action==='in'||action==='out')){
    const receipt=confirmed.offlineAttendance!.find(item=>item.id===p.id)!;
@@ -148,6 +160,7 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
  if(action==='out'){
   if(!open)throw Error('No open time-in found for this worker.');
   const recorded=faceAttendance(ctx,worker.id,'out');
+  if(morning)finishMorning(recorded.attendance);
   await commitAttendancePhoto(ctx,recorded.state,recorded.attendance,p.photo,'out');
   return json({workerName:worker.name,recordedAt:recorded.attendance.timeOut});
  }
@@ -204,6 +217,7 @@ export async function POST(req:Request){
 
  if(!template)throw Error('This worker has not been enrolled');
  if(!matches(samples,JSON.parse(template.descriptor)))return finish(json({code:'mismatch',error:'Face did not match the selected worker. No attendance was recorded.'},422),'rejected','mismatch');
+ validateLocation(p.location,Date.now());
  const {state,attendance}=faceAttendance(ctx,p.workerId,purpose);
  return finish(json({...(await commitAttendancePhoto(ctx,state,attendance,p.photo,purpose)),ok:true,message:'Face matched · attendance recorded as a pilot entry'}),'matched','none');
 }catch(e){return finish(fail(e),'error',scanReason(e))}}

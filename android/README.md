@@ -10,7 +10,7 @@ For local development, open this directory in Android Studio with the Android 36
 
 ## Device behavior
 
-- Camera permission is requested only when the trusted Hewers page asks to capture video. Microphone and location are not granted.
+- Camera permission is requested only when the trusted Hewers page asks to capture video. Location permission is requested by the trusted Hewers origin for attendance scans only. Microphone access is denied.
 - Photo uploads use the Android document picker; the app has no broad storage permission.
 - CSV reports and credential text files use an origin-restricted WebMessage listener and Android's Save dialog. No native JavaScript interface is exposed to arbitrary web pages.
 - External HTTPS links, including Google connection setup, open in the phone's browser. Browser and app login sessions are separate.

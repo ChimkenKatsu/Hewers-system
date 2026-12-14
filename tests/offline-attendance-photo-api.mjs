@@ -64,12 +64,15 @@ try {
  const headers={'Content-Type':'application/json',Origin:'http://test.local','oai-authenticated-user-id':owner,'oai-authenticated-user-email':owner+'@example.test'};
  const send=payload=>mf.dispatchFetch('http://test.local/api/face',{method:'POST',headers,body:JSON.stringify(payload)});
  const scan=(mode,photo,at)=>({
-  owner,userId:owner,id:crypto.randomUUID(),siteId:'site',mode,photo,occurredAt:new Date(at).toISOString(),
+  owner,userId:owner,id:crypto.randomUUID(),siteId:'site',mode,photo,location:{timestamp:at,latitude:8.9,longitude:125.5,accuracy:12},occurredAt:new Date(at).toISOString(),
   action:'kiosk-offline',model:'face-api-1.7.15-ssd68-resnet128',samples:[descriptor,descriptor],
   motion:{frames:[{elapsed:0,eyeRatio:.3,yaw:0,descriptor},{elapsed:400,eyeRatio:.3,yaw:0,descriptor}]},
  });
  const captured=Date.now()-60_000;
  const checkIn=scan('in',jpeg(1),captured), checkOut=scan('out',jpeg(2),captured+1000);
+ assert.equal((await send({...checkIn,location:undefined})).status,422);
+ assert.equal((await send({...checkIn,location:{...checkIn.location,timestamp:captured-61000}})).status,422);
+ assert.equal(revision,0);
  assert.equal((await send(checkIn)).status,409);
  assert.equal(state.attendance.length,0);
  assert.equal(photos.size,0);
@@ -99,6 +102,19 @@ try {
  assert.equal((await (await send(oldClient)).json()).recorded,true);
  assert.equal(state.attendance[0].photoExpiresAt,undefined);
  assert.equal(photos.size,2);
+ state={...state,attendance:[],offlineAttendance:[],sites:[{...state.sites[0],schedule:{start:'07:30',end:'17:00',breakStart:'11:30',breakEnd:'13:00'}}]};
+ const yesterday=new Date(Date.now()-dayMs+8*3600000).toISOString().slice(0,10);
+ const morningIn=scan('in',jpeg(3),Date.parse(yesterday+'T07:30:00+08:00'));
+ const morningOut=scan('morning-out',jpeg(4),Date.parse(yesterday+'T11:30:00+08:00'));
+ for(const event of [morningIn,morningOut,morningOut]){
+  const body=await (await send(event)).json();
+  assert.equal(body.recorded,true,JSON.stringify(body));
+ }
+ assert.equal(state.attendance[0].schedule.end,'11:30');
+ assert.equal(state.sites[0].schedule.end,'17:00');
+ assert.ok(photos.has(state.attendance[0].id+':out'));
+ assert.equal(photos.size,4);
+ console.log('PASS: morning-only checkout, replay and checkout photo');
  console.log('PASS: offline Time In and Time Out photos, retry and replay, capture-based expiration, photo retrieval and older scans.');
 } finally {
  await mf.dispose();

@@ -1,0 +1,6 @@
+Philippines municipal boundaries (2020), PHL-ADM3-30758251
+National Mapping and Resource Information Authority (NAMRIA), Philippines Statistics Authority (PSA), OCHA Philippines, via geoBoundaries gbOpen.
+https://data.humdata.org/dataset/philippines-administrative-levels-0-to-3
+https://www.geoboundaries.org/api/current/gbOpen/PHL/ADM3/
+Creative Commons Attribution 3.0 IGO https://creativecommons.org/licenses/by/3.0/igo/
+Adapted from simplified polygons. Split multipolygons, rounded to 1/100000 degree, flattened rings and added bounding boxes for offline lookup.

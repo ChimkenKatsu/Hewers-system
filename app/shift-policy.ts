@@ -64,3 +64,18 @@ export function checkOpenShift(timeIn:string, eventTime:string, action:'in'|'out
   throw Error('Time In from '+start+' is still open. No new attendance was saved. Ask an administrator to correct the earlier shift before scanning again.');
  }
 }
+
+export function finishMorning(record:Attendance){
+ const {start,end,breakStart,breakEnd}=recordSchedule(record);
+ const date=day(record.timeIn);
+ const cutoff=breakStart||(end<'11:30'?end:'11:30');
+ if(record.shiftKind==='overtime'||record.lunchOut||record.lunchIn||!record.timeOut||
+    date!==day(record.timeOut)||cutoff<=start||Date.parse(record.timeIn)>=shiftTime(date,cutoff)||
+    Date.parse(record.timeOut)>shiftTime(date,breakEnd||'13:00')){
+  throw Error('Morning Out requires a regular morning Time In and checkout by the afternoon start. Use Time Out for a full shift.');
+ }
+ // Only this worker's shift snapshot changes. Preserve actual times and morning lateness.
+ record.schedule={start,end:cutoff};
+ record.shiftEndAt=new Date(shiftTime(date,cutoff)).toISOString();
+ record.timeOutMethod=(record.timeOutMethod||'Time Out')+' · Morning only';
+}
