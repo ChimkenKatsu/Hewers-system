@@ -111,10 +111,59 @@ export default function App(){
  const materialArchive=useBulkArchive('material',workspaceId,revision,reviewed);
  const reviewPanel=(kind:'attendance'|'stock',showForm=true)=><ReviewPanel key={kind} kind={kind} data={data} workspaceId={workspaceId} revision={revision} admin={access.role==='administrator'} actorId={access.userId} onUpdated={reviewed} showForm={showForm}/>;
  useEffect(()=>{void load(undefined,new URLSearchParams(window.location.search).get('offline')==='attendance')},[]);
+ const accessKey=JSON.stringify(serverAccess);
  useEffect(()=>{if(!connected||!workspaceId)return;let active=true,inFlight=false,failures=0;let timer:ReturnType<typeof setTimeout>;const controller=new AbortController();
- const schedule=()=>{if(active)timer=setTimeout(refresh,Math.min(30000,2000*2**failures))};
- const refresh=async()=>{clearTimeout(timer);if(inFlight)return;if(document.hidden){schedule();return;}inFlight=true;try{const r=await fetch('/api/workspace',{headers:{'x-workspace-id':workspaceId},signal:controller.signal,cache:'no-store'});const b=await readApiJson<{state:State;revision:number;access:Access;error?:string}>(r);if(!r.ok){if(active&&(r.status===401||r.status===403)){clearOfflineWorkspace();setOfflineWorkspace(null);setConnected(false);setError(b.error||'Sign in again to access your workspace')}throw Error(b.error||'Live updates unavailable')};if(!b.state||!b.access||!Number.isFinite(b.revision))throw Error('Invalid live update');if(active){failures=0;setLiveStatus('');if(b.revision>=latestRevision.current){latestRevision.current=b.revision;saveOfflineWorkspace(b.access,b.state);setData(b.state);setRevision(b.revision);setServerAccess(b.access)}}}catch{if(active){failures=Math.min(failures+1,4);setLiveStatus(navigator.onLine?'Reconnecting live updates…':'Offline · updates paused')}}finally{inFlight=false;schedule()}};
- const offline=()=>setLiveStatus('Offline · drafts stay on this device');const resume=()=>{if(!document.hidden)void refresh()};schedule();window.addEventListener('offline',offline);window.addEventListener('focus',resume);window.addEventListener('online',resume);document.addEventListener('visibilitychange',resume);return()=>{active=false;controller.abort();clearTimeout(timer);window.removeEventListener('offline',offline);window.removeEventListener('focus',resume);window.removeEventListener('online',resume);document.removeEventListener('visibilitychange',resume)}},[connected,workspaceId]);
+ let pending=false;
+ const schedule=()=>{
+  clearTimeout(timer);
+  if(active&&!document.hidden&&navigator.onLine)
+   timer=setTimeout(refresh,pending?100:Math.min(120000,30000*2**failures));
+ };
+ const refresh=async()=>{
+  clearTimeout(timer);
+  if(!active||document.hidden||!navigator.onLine)return;
+  if(inFlight){pending=true;return}
+  inFlight=true;
+  pending=false;
+  try{
+   const since=latestRevision.current;
+   const r=await fetch('/api/workspace?since='+since,{headers:{'x-workspace-id':workspaceId},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]),cache:'no-store'});
+   const b=await readApiJson<{unchanged?:boolean;state?:State;revision:number;access:Access;error?:string}>(r);
+   if(!active)return;
+   if(!r.ok){
+    if(r.status===401||r.status===403){clearOfflineWorkspace();setOfflineWorkspace(null);setConnected(false);setError(b.error||'Sign in again to access your workspace')}
+    throw Error(b.error||'Live updates unavailable');
+   }
+   if(!b.access||!Number.isFinite(b.revision)||b.access.owner!==workspaceId)throw Error('Invalid live update');
+   if(b.unchanged&&b.revision===since){
+    if(JSON.stringify(b.access)!==accessKey){
+     clearOfflineWorkspace();setOfflineWorkspace(null);setConnected(false);await load(workspaceId);
+    }
+   }else if(b.state){
+    if(b.revision>=latestRevision.current){
+     latestRevision.current=b.revision;
+     saveOfflineWorkspace(b.access,b.state);setData(b.state);setRevision(b.revision);setServerAccess(b.access);
+    }
+   }else throw Error('Missing workspace');
+   failures=0;setLiveStatus('');
+  }catch{
+   if(active){failures=Math.min(failures+1,2);setLiveStatus(navigator.onLine?'Reconnecting live updates…':'Offline · updates paused')}
+  }finally{inFlight=false;schedule()}
+ };
+ const offline=()=>{clearTimeout(timer);setLiveStatus('Offline · drafts stay on this device')};
+ const resume=()=>{if(document.hidden)clearTimeout(timer);else if(!inFlight)void refresh()};
+ const posted=()=>{void refresh()};
+ schedule();
+ window.addEventListener('hewers-attendance-posted',posted);
+ window.addEventListener('offline',offline);
+ window.addEventListener('focus',resume);
+ window.addEventListener('online',resume);
+ document.addEventListener('visibilitychange',resume);
+ return()=>{active=false;controller.abort();clearTimeout(timer);
+  window.removeEventListener('hewers-attendance-posted',posted);
+  window.removeEventListener('offline',offline);window.removeEventListener('focus',resume);
+  window.removeEventListener('online',resume);document.removeEventListener('visibilitychange',resume)};
+ },[connected,workspaceId,accessKey]);
  useEffect(()=>{const restore=()=>{const route=readWorkspaceRoute(window.location.hash,window.location.search);const filters=readWorkspaceFilters(window.location.hash);setSite(filters.site);setDate(filters.date||day(new Date().toISOString()));setPage(route.page);setTab(route.tab);setMobile(false);setQuery('');setError('');window.scrollTo(0,0)};restore();window.addEventListener('popstate',restore);window.addEventListener('hashchange',restore);return()=>{window.removeEventListener('popstate',restore);window.removeEventListener('hashchange',restore)}},[]);
  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(''),4000);return()=>clearTimeout(timer)},[toast]);
  useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!busy){void closeModal();setLightbox(null)}};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[modal,form,file,draftScope,busy]);

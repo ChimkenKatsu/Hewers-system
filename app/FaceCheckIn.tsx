@@ -153,6 +153,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
     setMessage('Matching face · '+scannerActions[action]+'…');
     const entry=await post<ScanResult>({action:'kiosk-submit',mode:action,challenge,model:FACE_MODEL,samples,location,photo,motion:{token:motion.token,frames:pairedFrames}});
     const recordedAt=entry.recordedAt??entry.timeIn;
+    if(recordedAt)window.dispatchEvent(new Event('hewers-attendance-posted'));
     if(alive()&&recordedAt)setResult({kind:'matched',newEntry:!entry.alreadyRecorded&&!entry.alreadyCheckedIn,worker:entry.workerName,text:scannerActions[action]+(entry.alreadyRecorded||entry.alreadyCheckedIn?' already recorded':' recorded')+' · '+time.format(new Date(recordedAt))});
    }catch(error){
     if(!(error instanceof ScanConnectionError)||!alive())throw error;

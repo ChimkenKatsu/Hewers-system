@@ -38,7 +38,7 @@ export default function AttendancePhoto({record,workspaceId,size=48,event='in'}:
  const label=event==='out'?'Time Out photo':'Time In photo';
  return <>
   <button type="button" className="attendance-photo-thumbnail" onClick={()=>setOpen(true)} aria-label={'Enlarge '+label} aria-haspopup="dialog">
-   <img src={source} alt={label} width={size} height={size}/>
+   <img loading="lazy" decoding="async" src={source} alt={label} width={size} height={size}/>
    <span aria-hidden="true"><Maximize2 size={12}/></span>
   </button>
   {open&&<PhotoPreview source={source} label={label} onClose={()=>setOpen(false)}/>}

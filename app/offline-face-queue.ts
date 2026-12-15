@@ -90,6 +90,7 @@ async function flush(owner:string,userId:string,signal:AbortSignal,onUpload:()=>
   const disposition=offlineSyncDisposition(response.status,body);
   if(disposition==='uploaded'){
    await run('readwrite',store=>store.delete(scan.id));
+   window.dispatchEvent(new Event('hewers-attendance-posted'));
   }else if(disposition==='rejected'){
    const {encrypted:_,retryReason:__,...metadata}=scan;
    await run('readwrite',store=>store.put({...metadata,error:body?.error||'The face could not be matched.'}));

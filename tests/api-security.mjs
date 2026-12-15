@@ -65,6 +65,15 @@ try{
  assert.equal((await req('/api/workspace','GET',null,'hewers-integration-staff')).status,403);
  assert.equal((await req('/api/face','GET',null,'hewers-integration-staff')).status,403);
  const badOrigin=await mf.dispatchFetch('http://test.local/api/workspace',{method:'POST',headers:{'oai-authenticated-user-id':'hewers-integration-owner-2','oai-authenticated-user-email':'owner@example.test','Origin':'https://evil.test','Content-Type':'application/json'},body:'{}'});assert.equal(badOrigin.status,403);
+ // The first shift is closed. Move only the isolated D1 fixture to yesterday
+ // so the next scan reaches the motion checks instead of the duplicate guard.
+ if(!process.env.HEWERS_SUPABASE_TEST){
+  const owner='hewers-integration-owner-2';
+  const row=await db.prepare('SELECT state FROM workspaces WHERE owner=?').bind(owner).first();
+  const fixture=JSON.parse(row.state);
+  for(const k of ['timeIn','timeOut'])fixture.attendance[0][k]=new Date(Date.parse(fixture.attendance[0][k])-86400000).toISOString();
+  await db.prepare('UPDATE workspaces SET state=? WHERE owner=?').bind(JSON.stringify(fixture),owner).run();
+ }
  // A signed, single-use capture token and consistent pair are required even when the face matches.
  for(const mode of ['missing','tampered','substitution']){
  const c=await req('/api/face','POST',{action:'challenge',purpose:'in',workerId:workerA});assert.equal(c.status,200,JSON.stringify(c));

@@ -27,7 +27,11 @@ export async function syncTeamAccounts(owner:string){
 // A failed metadata projection must never hide a newly generated temporary password.
 export async function teamSyncWarning(owner:string){try{await syncTeamAccounts(owner);return undefined}catch{return 'Account saved. Supabase account metadata sync is pending; reopen Staff access to retry.'}}
 export async function ensureWorkspace(owner:string,email:string){
- let row=(await sb('hewers_workspaces?id='+eq(owner)+'&select=*'))[0];if(row?.migrated_at)return;
+ const metadata=await sb('hewers_workspaces?id='+eq(owner)+'&select=migrated_at');
+ if(!Array.isArray(metadata))throw Error('Workspace check failed');
+ if(metadata[0]?.migrated_at)return;
+ let row=metadata.length?(await sb('hewers_workspaces?id='+eq(owner)+'&select=*'))[0]:undefined;
+ if(row?.migrated_at)return;
  // Copy only the signed-in owner's legacy workspace. Never overwrite a new Supabase state.
  const legacy=await env.DB!.prepare('SELECT state,revision FROM workspaces WHERE owner=?').bind(owner).first<any>();
  if(!row){await sb('hewers_workspaces','POST',{id:owner,owner_email:email,state:legacy?JSON.parse(legacy.state):emptyState(),revision:legacy?.revision||0},'resolution=ignore-duplicates');row=(await sb('hewers_workspaces?id='+eq(owner)+'&select=*'))[0];}

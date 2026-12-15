@@ -53,7 +53,11 @@ try{
  const attendance={id:crypto.randomUUID(),workerId,siteId:siteA,timeIn:new Date(yesterday+'T08:05:00+08:00').toISOString(),timeOut:null,method:'Manual',note:'Isolated test entry'};
  const workspace=await db.prepare('SELECT state FROM workspaces WHERE owner=?').bind(owner).first();
  await db.prepare('UPDATE workspaces SET state=? WHERE owner=?').bind(JSON.stringify({...JSON.parse(workspace.state),attendance:[attendance]}),owner).run();
+ // Test a same-day duplicate separately from the previous-day correction.
+ const sameDay={...attendance,timeIn:new Date().toISOString()};
+ await db.prepare('UPDATE workspaces SET state=? WHERE owner=?').bind(JSON.stringify({...JSON.parse(workspace.state),attendance:[sameDay]}),owner).run();
  let duplicate=await req('/api/face','POST',{action:'challenge',purpose:'in',workerId,attemptId:'duplicate-attempt-0001'},auditor);assert.equal(duplicate.r.status,409);assert.equal(duplicate.b.code,'duplicate');
+ await db.prepare('UPDATE workspaces SET state=? WHERE owner=?').bind(JSON.stringify({...JSON.parse(workspace.state),attendance:[attendance]}),owner).run();
  const correction={attendanceId:attendance.id,expectedIn:attendance.timeIn,expectedOut:null,proposedIn:new Date(Date.parse(attendance.timeIn)-60000).toISOString(),proposedOut:null,reason:'Correct site arrival time discrepancy'};
  state=await op('attendance-correction-request',correction,auditor);const correctionId=state.attendanceCorrections[0].id;assert.equal(state.attendance[0].timeIn,attendance.timeIn);
  assert.equal((await req('/api/workspace','POST',{action:'attendance-correction-review',payload:{requestId:correctionId,decision:'accepted'},revision:rev},auditor)).r.status,403);

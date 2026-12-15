@@ -4,11 +4,17 @@ import {env} from 'cloudflare:workers';
 import {movementSubmission,savedMovementSubmission} from '../../movement-submissions';
 import {applyOperation} from '../../operations';
 import {authorize} from '../../permissions';
-import {identity,context,payload,json,originCheck,commit,fail} from '../../server-access';
+import {workspaceAccess,loadWorkspace,context,payload,json,originCheck,commit,fail} from '../../server-access';
 import {sendWorkerPush} from '../../push-server';
 export async function GET(req:Request){try{
- const user=await identity(req);
- const ctx=await context(req);
+ const auth=await workspaceAccess(req);
+ const {user,access}=auth;
+ const since=new URL(req.url).searchParams.get('since');
+ if(usesSupabase()&&since!==null&&/^\d+$/.test(since)){
+  const [meta]=await sb('hewers_workspaces?id='+eq(access.owner)+'&select=revision,migrated_at');
+  if(meta?.migrated_at&&meta.revision===Number(since))return json({unchanged:true,revision:meta.revision,access});
+ }
+ const ctx=await loadWorkspace(auth);
  if(user.local)return json({...await payload(ctx),workspaces:[{id:user.local.workspaceId,label:'Hewers team workspace'}]});
  if(usesSupabase())return json({...await payload(ctx),workspaces:[{id:user.userId,label:'My workspace'}]});
  const rows=await env.DB!.prepare('SELECT owner,name,role FROM memberships WHERE active=1 AND (user_id=? OR (user_id IS NULL AND email=?))').bind(user.userId,user.email).all<any>();
