@@ -18,7 +18,7 @@ const api={tf:{getBackend:()=>backend,setBackend:async(name:string)=>{backend=na
   // only run after the landmark gate accepts a frame.
   const active=detections%2===0,ratio=mode==='eyes-closed'?.1:active&&prompt.includes('Close BOTH')?.1:.28;
   const yaw=active&&prompt.includes('LEFT')?.3:0;
-  const scores=options.scoreThreshold!==undefined?alternateScores:mode==='square-only'&&input.width!==input.height?[]:cameraScores;
+  const scores=options.scoreThreshold!==undefined?(mode==='tiny-square-only'&&input.width!==input.height?[]:alternateScores):mode==='square-only'&&input.width!==input.height?[]:cameraScores;
   return scores.filter(score=>score>=(options.minConfidence??options.scoreThreshold??1)).map(score=>({detection:{score,box:{x:40,y:40,width:220,height:220}},landmarks:{getLeftEye:()=>eye(100,ratio),getRightEye:()=>eye(160,ratio),getNose:()=>[{}, {}, {}, {x:130+yaw*60,y:130}],align:(_n:unknown,options:{useDlibAlignment:boolean})=>{assert.equal(options.useDlibAlignment,true);aligned++;return {}}}}));
  }};},
  extractFaces:async()=>{const version=frameVersion;await new Promise(r=>setTimeout(r,1));assert.equal(frameVersion,version,'Guidance and capture must not overwrite a frame during recognition');return [{}]},computeFaceDescriptor:async()=>{descriptions++;lastMatchedFrame=frameVersion;return queuedDescriptors.shift()??descriptor;},
@@ -92,6 +92,15 @@ try{
  cameraScores=[];
  alternateScores=[0.76];
  assert.equal((await inspectCapture(portrait)).ready,true,'Alternate detector recovers a clear face after both SSD attempts miss');
+ mode='tiny-square-only';
+ const recovered=await captureSequence(portrait,[],clock,()=>{},()=>true,true);
+ assert.equal(validateStationary(recovered.frames,recovered.samples,20000),true);
+ assert.equal(recovered.photo,String(lastMatchedFrame));
+ alternateScores=[0.76,0.61];
+ assert.equal((await inspectCapture(portrait)).reason,'multiple-faces');
+ alternateScores=[0.76];
+ mode='normal';
+ await inspectCapture(portrait);
  const polls=detections;
  assert.equal((await inspectCapture(portrait)).ready,true);
  assert.equal(detections-polls,1);

@@ -135,13 +135,14 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
    if(!location)return;
    if(!alive())return;
    const started=Date.now();
-   const address=lookupAddress(location,workspaceId);
+   const needsPhoto=action!=='lunch-out'&&action!=='lunch-in';
+   const address=needsPhoto?lookupAddress(location,workspaceId):undefined;
    const challengeRequest=post<Challenge>({action:'kiosk-challenge',mode:action}).then(value=>({value}),error=>({error}));
    const {frames,samples,photo:raw}=await captureSequence(player!,[],started,setMessage,alive,true);
    if(!alive())return;
    const captured=started+frames[frames.length-1].elapsed;
    const occurredAt=new Date(captured).toISOString();
-   const photo=await stampScan(raw,location,captured,scannerActions[action],siteName,await address);
+   const photo=needsPhoto?await stampScan(raw,location,captured,scannerActions[action],siteName,await address!):undefined;
    if(!alive())return;
    const pairedFrames=frames.map(frame=>({...frame,elapsed:frame.elapsed-frames[0].elapsed}));
    try{
@@ -281,10 +282,16 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
       setMode(action);
       setResult(null);
      }}>
-      {(['in','morning-out','out'] as const).map(action=><option key={action} value={action}>{scannerActions[action]}</option>)}
+      {(['in','lunch-out','lunch-in','out','morning-out'] as const).map(action=><option key={action} value={action}>{action==='in'?'Time In (start)':action==='out'?'Time Out (finish)':scannerActions[action]}</option>)}
      </select>
     </label>}
-    {mode==='morning-out'&&<small className="scan-notice">Morning only · No afternoon duty</small>}
+    <small className="scan-notice">{({
+     in:'Start the morning or a new shift',
+     'lunch-out':'Leaving for lunch · Returning this afternoon',
+     'lunch-in':'Back from lunch · Start afternoon duty',
+     out:'End afternoon duty or finish your shift',
+     'morning-out':'Finish for the day · No afternoon duty'
+    })[mode]}</small>
    </div>
    <div className="kiosk-feedback"><div role="status">
     {active&&result?.kind==='matched'&&<p className="kiosk-success-title">Face Scanned Successfully</p>}

@@ -1,7 +1,7 @@
 import type {State} from './model';
 import {day} from './model';
 import {checkOpenShift,checkShiftEntry,shiftTime,validateSchedule} from './shift-policy';
-import {recordLunch} from './lunch-attendance';
+import {checkLunchCheckout,recordLunch} from './lunch-attendance';
 const automaticFaceReviewer='system:offline-face-sync';
 
 export function finalizeVerifiedOfflineFace(state:State,requestId:string,now:string){
@@ -48,6 +48,7 @@ export function applyOfflineOperation(original:State,action:string,p:any,actor:s
     const open=s.attendance.find(a=>a.workerId===r.workerId&&!a.timeOut);
     if(!open||time<=Date.parse(open.timeIn))throw Error(autoVerified?'No matching Time In was found for this Time Out. Check the attendance log.':'Approve the matching offline time-in first, or review the existing attendance record.');
     if(s.attendance.some(a=>a.id!==open.id&&a.workerId===r.workerId&&Date.parse(a.timeIn)<time&&(a.timeOut?Date.parse(a.timeOut):Infinity)>Date.parse(open.timeIn)))throw Error('Offline time-out overlaps another record');
+    if(autoVerified)checkLunchCheckout(open,r.occurredAt);
     checkOpenShift(open.timeIn,r.occurredAt,'out');
     open.timeOut=r.occurredAt;open.timeOutMethod=autoVerified?'Offline face-assisted · auto-synced':r.source==='face'?'Offline face-assisted · admin-approved':'Offline manual · admin-approved';r.attendanceId=open.id;
    }

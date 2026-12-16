@@ -114,6 +114,20 @@ try {
  assert.equal(state.sites[0].schedule.end,'17:00');
  assert.ok(photos.has(state.attendance[0].id+':out'));
  assert.equal(photos.size,4);
+ state={...state,attendance:[],offlineAttendance:[]};
+ const punch=(mode,time)=>scan(mode,undefined,Date.parse(yesterday+'T'+time+':00+08:00'));
+ const events=[punch('in','07:30'),punch('lunch-out','11:30'),punch('lunch-in','13:00'),punch('out','17:00')];
+ for(const event of events){
+  if(event.mode==='lunch-in')assert.match((await (await send(punch('out','12:00'))).json()).error,/Afternoon In/);
+  for(let attempt=0;attempt<2;attempt++){
+   const response=await (await send(event)).json();
+   assert.equal(response.recorded,true,JSON.stringify(response));
+  }
+ }
+ assert.equal(state.attendance.length,1);
+ assert.deepEqual(['timeIn','lunchOut','lunchIn','timeOut'].map(k=>state.attendance[0][k]),events.map(e=>e.occurredAt));
+ assert.equal(state.offlineAttendance.length,4);
+ console.log('PASS: four offline punches with retries and a missed return');
  console.log('PASS: morning-only checkout, replay and checkout photo');
  console.log('PASS: offline Time In and Time Out photos, retry and replay, capture-based expiration, photo retrieval and older scans.');
 } finally {

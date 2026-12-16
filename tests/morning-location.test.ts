@@ -24,3 +24,12 @@ import {municipality} from '../app/municipality';
 assert.equal(municipality(8.95,125.5),'Butuan City');
 assert.equal(municipality(0,0),null);
 assert.match(municipality(7.07,125.61)||'',/Davao/);
+
+import {googleRows} from '../app/google-export';
+import type {State} from '../app/model';
+const full={...record,lunchOut:at('11:30'),lunchIn:at('13:00'),timeOut:at('17:00')};
+assert.equal(attendanceHours(full).workedMinutes,480);
+assert.equal(attendanceHours(full).undertimeMinutes,0);
+const rows=googleRows({attendance:[full],sites:[],workers:[],materials:[],movements:[],stockMovements:[]} as unknown as State).Attendance;
+assert.match(String(rows[1][26]),/11:30:00 AM/);
+assert.match(String(rows[1][27]),/1:00:00 PM/);

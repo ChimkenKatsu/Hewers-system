@@ -14,7 +14,7 @@ import {authorize,can,hasSite,requireSite} from '../../permissions';
 import {validatePair,matches,distance,FACE_MODEL} from '../../face-math';
 import {applyOperation} from '../../operations';
 import type {State} from '../../model';
-import {recordLunch, scannerActions, type ScannerAction} from '../../lunch-attendance';
+import {checkLunchCheckout,recordLunch, scannerActions, type ScannerAction} from '../../lunch-attendance';
 import {applyOfflineOperation,finalizeVerifiedOfflineFace} from '../../offline-operations';
 import {siteSchedule} from '../../shift-policy';
 
@@ -160,6 +160,7 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
  const open=state.attendance.find(record=>record.workerId===worker.id&&!record.timeOut);
  if(action==='out'){
   if(!open)throw Error('No open time-in found for this worker.');
+  checkLunchCheckout(open,new Date(now).toISOString());
   const recorded=faceAttendance(ctx,worker.id,'out');
   if(morning)finishMorning(recorded.attendance);
   await commitAttendancePhoto(ctx,recorded.state,recorded.attendance,p.photo,'out');

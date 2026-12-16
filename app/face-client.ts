@@ -65,9 +65,9 @@ async function observe(video:HTMLVideoElement,frontal=true){
  context.drawImage(video,0,0,w,h);
  const detect=(input:HTMLCanvasElement)=>api.detectAllFaces(input,new api.SsdMobilenetv1Options(faceDetectionOptions)).withFaceLandmarks();
  const fullFrame=frame,fullContext=context;
- const tiny=async()=>{
+ const tiny=async(input=fullFrame)=>{
   await loadAlternateDetector(api);
-  const results=await api.detectAllFaces(fullFrame,new api.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.55})).withFaceLandmarks();
+  const results=await api.detectAllFaces(input,new api.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.55})).withFaceLandmarks();
   if(results.length>1)throw Error('Only one person should be visible in the camera');
   return results;
  };
@@ -78,6 +78,7 @@ async function observe(video:HTMLVideoElement,frontal=true){
   preferTiny.delete(video);
   candidates=await detect(frame);
  }
+ let square:HTMLCanvasElement|undefined;
  const side=Math.min(w,h);
  if(candidates.length===0 && Math.max(w,h)/side>=1.15){
   // Retry the same captured frame with a square input so the detector spends
@@ -89,6 +90,7 @@ async function observe(video:HTMLVideoElement,frontal=true){
   const cropContext=crop.getContext('2d');
   if(cropContext){
    cropContext.drawImage(frame,Math.floor((w-side)/2),Math.floor((h-side)/2),side,side,0,0,side,side);
+   square=crop;
    candidates=await detect(crop);
    frame=crop;
    context=cropContext;
@@ -99,6 +101,12 @@ async function observe(video:HTMLVideoElement,frontal=true){
   context=fullContext;
   candidates=await tiny();
   if(candidates.length===1)preferTiny.add(video);
+ }
+ // Retry the alternate detector on the same centered pixels as the preview.
+ if(!candidates.length&&square){
+  frame=square;
+  context=square.getContext('2d')!;
+  candidates=await tiny(square);
  }
  // Use the standard detector confidence first. Use more sensitive detections only when no strong face was found.
  const strongFaces=candidates.filter((face:{detection:{score:number}})=>face.detection.score>=0.9);

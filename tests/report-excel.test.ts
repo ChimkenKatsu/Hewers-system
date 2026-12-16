@@ -21,7 +21,9 @@ for(const kind of ['Attendance','Inventory','Movements'] as const){
  assert.equal(sheet.getCell('A5').fill.type,'pattern');
  if(kind==='Attendance'){
   assert.equal(sheet.getCell('A6').value,state.workers[0].name,'Formula-looking names stay plain strings');
-  assert.equal(sheet.getCell('G6').value,8,'Hours remain numeric');
+  assert.equal(sheet.getCell('E5').value,'Morning out');
+  assert.equal(sheet.getCell('F5').value,'Afternoon in');
+  assert.equal(sheet.getCell('I6').value,8,'Hours remain numeric');
   assert.equal(loaded.getWorksheet('Record details')!.getCell('A6').value,'a');
  }else assert.equal(sheet.rowCount,5,'Empty exports retain usable headers');
 }
@@ -52,5 +54,5 @@ console.log('PASS: time-in image embedded in both printable Excel worksheets');
 const dual=createReportWorkbook('Attendance',rows.Attendance,'Example site','2026-11-07',new Date(),{a:pixel,'out:a':pixel});
 const dualSheet=dual.getWorksheet('Attendance')!;
 assert.equal(dualSheet.getImages().length,2);
-assert.equal(dualSheet.getRow(5).getCell(11).value,'Time-in photo');
-assert.equal(dualSheet.getRow(5).getCell(12).value,'Time-out photo');
+assert.equal(dualSheet.getRow(5).getCell(13).value,'Time-in photo');
+assert.equal(dualSheet.getRow(5).getCell(14).value,'Time-out photo');
