@@ -1,7 +1,7 @@
 import {day, type State} from './model';
 import {recordSchedule, shiftTime} from './shift-policy';
 
-export const scannerActions = {in:'Time In', out:'Time Out', 'morning-out':'Morning Out (half day)', 'lunch-out':'Morning Out (lunch)', 'lunch-in':'Afternoon In'} as const;
+export const scannerActions = {in:'Time in (AM)', out:'Time out (PM)', 'morning-out':'Time out (AM only - half day)', 'lunch-out':'Time out (AM)', 'lunch-in':'Time in (PM)'} as const;
 export type ScannerAction = keyof typeof scannerActions;
 
 export function recordLunch(state:State, workerId:string, action:'lunch-out'|'lunch-in', now:string, actor:string, allowClosed=false){
@@ -12,7 +12,7 @@ export function recordLunch(state:State, workerId:string, action:'lunch-out'|'lu
  if(existing)return {state,recordedAt:existing,alreadyRecorded:true,attendanceId:record.id};
  if(record.timeOut&&Date.parse(now)>=Date.parse(record.timeOut))throw Error('The lunch scan must occur before the end-of-day Time Out.');
  if(Date.parse(now)>=shiftTime(day(now),recordSchedule(record).end))throw Error('Lunch scans close at the scheduled shift end.');
- if(action==='lunch-in'&&!record.lunchOut)throw Error('Record Morning Out (lunch) before Afternoon In.');
+ if(action==='lunch-in'&&!record.lunchOut)throw Error('Record Time out (AM) before Time in (PM).');
  const previous=action==='lunch-in'?record.lunchOut!:record.timeIn;
  if(Date.parse(now)<=Date.parse(previous))throw Error('The lunch scan must occur after the previous attendance event.');
  const next=structuredClone(state);
@@ -24,6 +24,6 @@ export function recordLunch(state:State, workerId:string, action:'lunch-out'|'lu
 }
 
 export function checkLunchCheckout(record:State['attendance'][number],at:string){
- if(record.lunchOut&&!record.lunchIn)throw Error('Record Afternoon In before Time Out. If you missed the return scan, request a lunch correction.');
- if(record.lunchIn&&Date.parse(at)<=Date.parse(record.lunchIn))throw Error('Time Out must be after Afternoon In.');
+ if(record.lunchOut&&!record.lunchIn)throw Error('Record Time in (PM) before Time out (PM). If you missed the return scan, request a lunch correction.');
+ if(record.lunchIn&&Date.parse(at)<=Date.parse(record.lunchIn))throw Error('Time Out must be after Time in (PM).');
 }

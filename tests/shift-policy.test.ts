@@ -47,7 +47,20 @@ const rows=googleRows(state).Attendance;assert.equal(rows[2][rows[0].indexOf('Sh
 console.log('PASS: PHT regular hours, late arrival, repeat denial, admin/site scope, one-use overtime, expiry/revocation, actual checkout, reminders and exports');
 
 const oldIn=time('17:53','2026-12-10');
-assert.throws(()=>checkOpenShift(oldIn,time('22:10','2026-12-13'),'in'),/2026-12-10/);
+checkOpenShift(oldIn,time('22:10','2026-12-13'),'in');
 assert.throws(()=>checkOpenShift(oldIn,time('22:12','2026-12-13'),'out'),/2026-12-10/);
 checkOpenShift(oldIn,time('01:00','2026-12-11'),'out');
 checkOpenShift(oldIn,time('22:00','2026-12-10'),'out');
+
+enterFresh();
+function enterFresh(){
+ const initial={...state,attendance:[]};
+ const scan=(s:typeof state,type:string,at:string)=>applyOperation(s,'attendance',{workerId:'w',type,note:'test'},'auditor',at);
+ const first=scan(initial,'in',time('08:19','2026-12-15'));
+ const second=scan(first,'in',time('07:30','2026-12-16'));
+ assert.throws(()=>scan(second,'in',time('07:31','2026-12-16')),/open/);
+ const result=scan(second,'out',time('17:00','2026-12-16'));
+ assert.equal(result.attendance[0].timeOut,null);
+ assert.equal(result.attendance[1].timeOut,time('17:00','2026-12-16'));
+ assert.throws(()=>scan(result,'out',time('17:05','2026-12-16')),/no open/);
+}

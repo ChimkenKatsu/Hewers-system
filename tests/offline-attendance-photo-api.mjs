@@ -93,7 +93,7 @@ try {
  assert.ok(!JSON.stringify(state).includes('data:image'),'Attendance state must not store photo bytes');
  for(const original of [checkIn,checkOut]){
   const response=await mf.dispatchFetch('http://test.local/api/attendance-photo?'+new URLSearchParams({id:record.id,event:original.mode,format:'image'}),{headers});
-  assert.equal(response.status,200);
+  assert.equal(response.status,200,response.ok?undefined:await response.text());
   assert.equal(response.headers.get('content-type'),'image/jpeg');
   assert.deepEqual(Buffer.from(await response.arrayBuffer()),Buffer.from(original.photo.split(',')[1],'base64'));
  }
@@ -115,17 +115,19 @@ try {
  assert.ok(photos.has(state.attendance[0].id+':out'));
  assert.equal(photos.size,4);
  state={...state,attendance:[],offlineAttendance:[]};
+ state.attendance.push({...record,id:'prior-missing',timeIn:new Date(Date.parse(morningIn.occurredAt)-86400000).toISOString(),timeOut:null});
  const punch=(mode,time)=>scan(mode,undefined,Date.parse(yesterday+'T'+time+':00+08:00'));
  const events=[punch('in','07:30'),punch('lunch-out','11:30'),punch('lunch-in','13:00'),punch('out','17:00')];
  for(const event of events){
-  if(event.mode==='lunch-in')assert.match((await (await send(punch('out','12:00'))).json()).error,/Afternoon In/);
+  if(event.mode==='lunch-in')assert.match((await (await send(punch('out','12:00'))).json()).error,/Time in .*PM/);
   for(let attempt=0;attempt<2;attempt++){
    const response=await (await send(event)).json();
    assert.equal(response.recorded,true,JSON.stringify(response));
   }
  }
- assert.equal(state.attendance.length,1);
- assert.deepEqual(['timeIn','lunchOut','lunchIn','timeOut'].map(k=>state.attendance[0][k]),events.map(e=>e.occurredAt));
+ assert.equal(state.attendance.length,2);
+ assert.equal(state.attendance[0].timeOut,null);
+ assert.deepEqual(['timeIn','lunchOut','lunchIn','timeOut'].map(k=>state.attendance[1][k]),events.map(e=>e.occurredAt));
  assert.equal(state.offlineAttendance.length,4);
  console.log('PASS: four offline punches with retries and a missed return');
  console.log('PASS: morning-only checkout, replay and checkout photo');

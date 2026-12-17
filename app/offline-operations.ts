@@ -1,6 +1,6 @@
 import type {State} from './model';
 import {day} from './model';
-import {checkOpenShift,checkShiftEntry,shiftTime,validateSchedule} from './shift-policy';
+import {openShiftAt,checkOpenShift,checkShiftEntry,shiftTime,validateSchedule} from './shift-policy';
 import {checkLunchCheckout,recordLunch} from './lunch-attendance';
 const automaticFaceReviewer='system:offline-face-sync';
 
@@ -36,7 +36,7 @@ export function applyOfflineOperation(original:State,action:string,p:any,actor:s
    if(r.type==='in'){
     const temporary=structuredClone(s);temporary.sites.find(site=>site.id===r.siteId)!.schedule=r.schedule;
     const entry=checkShiftEntry(temporary,r.workerId,r.occurredAt);
-    if(s.attendance.some(a=>a.workerId===r.workerId&&(Date.parse(a.timeIn)>=time||!a.timeOut||Date.parse(a.timeOut)>time)))throw Error('A later attendance record already exists. Use a correction to resolve this offline entry.');
+    if(s.attendance.some(a=>a.workerId===r.workerId&&(Date.parse(a.timeIn)>=time||(a.timeOut&&Date.parse(a.timeOut)>time))))throw Error('A later attendance record already exists. Use a correction to resolve this offline entry.');
     const id=crypto.randomUUID();if(entry.approval)s.overtimeApprovals!.find(a=>a.id===entry.approval!.id)!.usedAttendanceId=id;
     s.attendance.push({id,workerId:r.workerId,siteId:r.siteId,timeIn:r.occurredAt,timeOut:null,method:autoVerified?'Offline face-assisted · auto-synced':r.source==='face'?'Offline face-assisted · admin-approved':'Offline manual · admin-approved',note:r.reason,schedule:entry.schedule,shiftKind:entry.kind,overtimeApprovalId:entry.approval?.id,shiftEndAt:new Date(shiftTime(day(r.occurredAt),entry.approval?.endTime||entry.schedule.end)).toISOString()});r.attendanceId=id;
    }else if(r.type==='lunch-out'||r.type==='lunch-in'){
@@ -45,9 +45,9 @@ export function applyOfflineOperation(original:State,action:string,p:any,actor:s
     s.attendance=lunch.state.attendance;
     r.attendanceId=lunch.attendanceId;
    }else{
-    const open=s.attendance.find(a=>a.workerId===r.workerId&&!a.timeOut);
+    const open=openShiftAt(s,r.workerId,r.occurredAt,'out');
     if(!open||time<=Date.parse(open.timeIn))throw Error(autoVerified?'No matching Time In was found for this Time Out. Check the attendance log.':'Approve the matching offline time-in first, or review the existing attendance record.');
-    if(s.attendance.some(a=>a.id!==open.id&&a.workerId===r.workerId&&Date.parse(a.timeIn)<time&&(a.timeOut?Date.parse(a.timeOut):Infinity)>Date.parse(open.timeIn)))throw Error('Offline time-out overlaps another record');
+    if(s.attendance.some(a=>a.id!==open.id&&a.workerId===r.workerId&&Date.parse(a.timeIn)<time&&(a.timeOut?Date.parse(a.timeOut)>Date.parse(open.timeIn):day(a.timeIn)===day(open.timeIn))))throw Error('Offline time-out overlaps another record');
     if(autoVerified)checkLunchCheckout(open,r.occurredAt);
     checkOpenShift(open.timeIn,r.occurredAt,'out');
     open.timeOut=r.occurredAt;open.timeOutMethod=autoVerified?'Offline face-assisted · auto-synced':r.source==='face'?'Offline face-assisted · admin-approved':'Offline manual · admin-approved';r.attendanceId=open.id;

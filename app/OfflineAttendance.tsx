@@ -1,4 +1,5 @@
 'use client';
+import {openShiftAt} from './shift-policy';
 import {useEffect,useState} from 'react';
 import {Clock3, CloudOff, Smartphone, UserRound} from 'lucide-react';
 import type {State} from './model';
@@ -11,7 +12,7 @@ import {OfflineSyncStatus} from './OfflineFaceReview';
 import './offline-attendance-ui.css';
 export function useOfflineRoster(data:State,access:Access,connected:boolean){
  useEffect(()=>{const bridge=(window as any).HewersOffline;if(!bridge||!connected||!access.userId)return;
- bridge.postMessage(JSON.stringify({action:'roster',owner:access.owner,userId:access.userId,actor:access.email,role:access.role,reviewedIds:(data.offlineAttendance||[]).filter(r=>r.status!=='pending').map(r=>r.id),workers:data.workers.filter(w=>!w.archivedAt).map(w=>({id:w.id,name:w.name,siteId:w.siteId,site:data.sites.find(s=>s.id===w.siteId)?.name||'',schedule:siteSchedule(data,w.siteId),open:data.attendance.some(a=>a.workerId===w.id&&!a.timeOut)}))}));
+ bridge.postMessage(JSON.stringify({action:'roster',owner:access.owner,userId:access.userId,actor:access.email,role:access.role,reviewedIds:(data.offlineAttendance||[]).filter(r=>r.status!=='pending').map(r=>r.id),workers:data.workers.filter(w=>!w.archivedAt).map(w=>({id:w.id,name:w.name,siteId:w.siteId,site:data.sites.find(s=>s.id===w.siteId)?.name||'',schedule:siteSchedule(data,w.siteId),open:!!openShiftAt(data,w.id,new Date().toISOString(),'in')}))}));
  },[data,access,connected]);
 }
 export default function OfflineAttendance({data,access,workspaceId,revision,onUpdated}:{data:State;access:Access;workspaceId:string;revision:number;onUpdated:(s:State,r:number)=>void}){

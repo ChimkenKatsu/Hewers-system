@@ -1,7 +1,7 @@
 import {scanAddress} from '../../scan-address';
 import {commitAttendancePhoto} from '../../attendance-photo-server';
 import {validateLocation} from '../../scan-location';
-import {finishMorning,checkOpenShift,checkShiftEntry} from '../../shift-policy';
+import {finishMorning,openShiftAt,checkOpenShift,checkShiftEntry} from '../../shift-policy';
 import {recordDiagnostic,diagnosticId} from '../../scan-diagnostics-server';
 import {scanReason} from '../../scan-reasons';
 import {motionChallenge,checkMotion} from '../../face-motion-server';
@@ -39,7 +39,7 @@ async function* faceTemplates(owner: string, state: State): AsyncGenerator<FaceT
 
 function faceAttendance(ctx: Awaited<ReturnType<typeof context>>, workerId:string, purpose:'in'|'out'){
  const state=applyOperation(ctx.state,'attendance',{workerId,type:purpose,note:'Face-assisted pilot · two stationary face captures; no liveness check'},ctx.access.email);
- const attendance=purpose==='in'?state.attendance.at(-1):state.attendance.find(x=>x.workerId===workerId&&!ctx.state.attendance.find(y=>y.id===x.id)?.timeOut);
+ const attendance=purpose==='in'?state.attendance.at(-1):state.attendance.find(x=>x.workerId===workerId&&x.timeOut&&!ctx.state.attendance.find(y=>y.id===x.id)?.timeOut);
  if(!attendance)throw Error('Attendance record unavailable');
  if(purpose==='in')attendance.method='Face-assisted pilot';else attendance.timeOutMethod='Face-assisted pilot';
  state.audit[0].action=state.audit[0].action.replace('(manual)','(face-assisted pilot)');
@@ -157,7 +157,7 @@ async function kioskCheckIn(ctx: Awaited<ReturnType<typeof context>>, p: Record<
   return json({workerName:worker.name,recordedAt:lunch.recordedAt,alreadyRecorded:lunch.alreadyRecorded});
  }
 
- const open=state.attendance.find(record=>record.workerId===worker.id&&!record.timeOut);
+ const open=openShiftAt(state,worker.id,new Date(now).toISOString(),action);
  if(action==='out'){
   if(!open)throw Error('No open time-in found for this worker.');
   checkLunchCheckout(open,new Date(now).toISOString());
@@ -194,7 +194,7 @@ export async function POST(req:Request){
  if(purpose==='remove'){if(usesSupabase())await sb('hewers_face_enrollments?workspace_id='+eq(ctx.access.owner)+'&worker_id='+eq(p.workerId),'DELETE');else await env.DB!.prepare('DELETE FROM face_templates WHERE owner=? AND worker_id=?').bind(ctx.access.owner,p.workerId).run();return json({ok:true,message:'Enrollment removed'})}
  if(p.action==='challenge'||p.action==='submit'){
   access=ctx.access;const worker=ctx.state.workers.find(w=>w.id===p.workerId)!;report={id:diagnosticId(p.attemptId),workerId:p.workerId,siteId:worker.siteId,purpose,outcome:'error',reason:'server',source:'server'};
-  const open=ctx.state.attendance.find(a=>a.workerId===p.workerId&&!a.timeOut);
+  const open=openShiftAt(ctx.state,p.workerId,new Date().toISOString(),purpose);
   if(open&&(purpose==='in'||purpose==='out'))checkOpenShift(open.timeIn,new Date().toISOString(),purpose);
   if((purpose==='in'&&open)||(purpose==='out'&&!open))return finish(json({error:open?'This worker is already checked in. Choose Time out.':'This worker has no open check-in. Choose Time in.',code:'duplicate'},409),'rejected','duplicate');
  }

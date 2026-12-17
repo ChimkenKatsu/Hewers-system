@@ -43,12 +43,27 @@ export function validateAttendanceCorrection(state:State,record:Attendance,timeI
  if(!approval||approval.workerId!==record.workerId||approval.siteId!==record.siteId||approval.usedAttendanceId!==record.id||approval.revokedAt||day(timeIn)!==approval.date||start<shiftTime(approval.date,schedule.end)||start<Date.parse(approval.approvedAt)||start>=shiftTime(approval.date,approval.endTime))throw Error('Corrected overtime must start after its approval, at or after the scheduled shift end, and before the approved end on the approved date.');
  return new Date(shiftTime(approval.date,approval.endTime)).toISOString();
 }
+// An unanswered checkout stays in the log and payroll exceptions. Only the
+// latest shift at the event time can receive a checkout, even on offline replay.
+export function openShiftAt(state:State,workerId:string,at:string,action:string){
+ const event=Date.parse(at);
+ let latest:Attendance|undefined;
+ for(const row of state.attendance){
+  if(row.workerId!==workerId||Date.parse(row.timeIn)>event)continue;
+  if(!latest||Date.parse(row.timeIn)>Date.parse(latest.timeIn))latest=row;
+ }
+ if(!latest||latest.timeOut)return;
+ if(day(latest.timeIn)===day(at))return latest;
+ if(action==='out'&&event-Date.parse(latest.timeIn)<86400000)return latest;
+}
+
 export function checkShiftEntry(state:State,workerId:string,now:string){
  const date=day(now),time=Date.parse(now),worker=state.workers.find(w=>w.id===workerId);
  const records=state.attendance.filter(a=>a.workerId===workerId&&day(a.timeIn)===date);
  const regular=records.find(a=>a.shiftKind!=='overtime');
  const schedule=regular?recordSchedule(regular):siteSchedule(state,worker?.siteId||'');
- const open=state.attendance.find(a=>a.workerId===workerId&&!a.timeOut);
+ if(state.attendance.some(a=>a.workerId===workerId&&(Date.parse(a.timeIn)>time||(a.timeOut&&Date.parse(a.timeOut)>time))))throw Error('Attendance is already recorded at a later time. Review the attendance log.');
+ const open=records.find(a=>!a.timeOut);
  if(open){checkOpenShift(open.timeIn,now,'in');throw Error('This worker already has an open attendance record');}
  if(!records.length)return {kind:'regular' as const,schedule};
  const approval=regular?.timeOut&&state.overtimeApprovals?.find(a=>a.workerId===workerId&&a.siteId===worker?.siteId&&a.date===date&&overtimeApprovalStatus(a,time)==='Available'&&time>=Date.parse(a.approvedAt)&&time>=shiftTime(date,schedule.end)&&time<shiftTime(date,a.endTime));
@@ -58,7 +73,7 @@ export function checkShiftEntry(state:State,workerId:string,now:string){
 
 export function checkOpenShift(timeIn:string, eventTime:string, action:'in'|'out'){
  const start=day(timeIn);
- if(start===day(eventTime))return;
+ if(start===day(eventTime)||(action==='in'&&start<day(eventTime)))return;
  // Allow overnight checkouts, but never silently close a multi-day shift.
  if(action==='in'||Date.parse(eventTime)-Date.parse(timeIn)>=86400000){
   throw Error('Time In from '+start+' is still open. No new attendance was saved. Ask an administrator to correct the earlier shift before scanning again.');

@@ -282,7 +282,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
       setMode(action);
       setResult(null);
      }}>
-      {(['in','lunch-out','lunch-in','out','morning-out'] as const).map(action=><option key={action} value={action}>{action==='in'?'Time In (start)':action==='out'?'Time Out (finish)':scannerActions[action]}</option>)}
+      {(['in','lunch-out','lunch-in','out','morning-out'] as const).map(action=><option key={action} value={action}>{scannerActions[action]}</option>)}
      </select>
     </label>}
     <small className="scan-notice">{({

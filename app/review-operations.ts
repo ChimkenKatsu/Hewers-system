@@ -19,7 +19,7 @@ export function validAttendance(s:State,workerId:string,exclude:string,timeIn:st
  if(timeOut===null&&s.workers.some(w=>w.id===workerId&&w.archivedAt))throw Error('Restore this archived worker before reopening attendance. Completed attendance can still be corrected.');
  const start=Date.parse(timeIn),end=timeOut?Date.parse(timeOut):Infinity;
  if(end<=start)throw Error('Time out must be later than time in');
- if(s.attendance.some(a=>a.workerId===workerId&&a.id!==exclude&&start<(a.timeOut?Date.parse(a.timeOut):Infinity)&&end>Date.parse(a.timeIn)))throw Error('These times overlap another attendance record');
+ if(s.attendance.some(a=>a.workerId===workerId&&a.id!==exclude&&(a.timeOut?start<Date.parse(a.timeOut):!exclude||day(a.timeIn)>=day(timeIn))&&end>Date.parse(a.timeIn)))throw Error('These times overlap another attendance record');
 }
 function decide(record:ReviewRecord,p:Record<string,unknown>,actor:string,now:string,actorId?:string){
  if(record.status!=='pending')throw Error('This request has already been reviewed');

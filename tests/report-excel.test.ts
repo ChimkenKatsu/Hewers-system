@@ -21,8 +21,8 @@ for(const kind of ['Attendance','Inventory','Movements'] as const){
  assert.equal(sheet.getCell('A5').fill.type,'pattern');
  if(kind==='Attendance'){
   assert.equal(sheet.getCell('A6').value,state.workers[0].name,'Formula-looking names stay plain strings');
-  assert.equal(sheet.getCell('E5').value,'Morning out');
-  assert.equal(sheet.getCell('F5').value,'Afternoon in');
+  assert.equal(sheet.getCell('E5').value,'Time out (AM)');
+  assert.equal(sheet.getCell('F5').value,'Time in (PM)');
   assert.equal(sheet.getCell('I6').value,8,'Hours remain numeric');
   assert.equal(loaded.getWorksheet('Record details')!.getCell('A6').value,'a');
  }else assert.equal(sheet.rowCount,5,'Empty exports retain usable headers');
