@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {attendanceGate} from '../app/auto-enrollment';
+const gate=attendanceGate(400);
+assert.equal(gate.check(true,false,0)?.capture,false);
+assert.equal(gate.check(true,false,400)?.capture,true);
+gate.changeAction();
+assert.equal(gate.check(true,false,1800),null);
+gate.reset();
+assert.equal(gate.check(true,false,2000)?.capture,false);
+assert.equal(gate.check(true,false,2400)?.capture,true);
+assert.equal(gate.check(false,true,3000),null);
+assert.equal(gate.check(true,false,3500),null);
+assert.equal(gate.check(false,true,4000),null);
+assert.equal(gate.check(false,true,4900)?.capture,false);
+assert.equal(gate.check(true,false,5000)?.capture,false);
+assert.equal(gate.check(true,false,5400)?.capture,true);

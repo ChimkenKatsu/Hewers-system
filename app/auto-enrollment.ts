@@ -13,3 +13,23 @@ export function autoEnrollmentGate(holdMs=1400){
   return {capture:remaining===0,seconds:Math.ceil(remaining/1000)};
  }};
 }
+
+// A retry always starts a fresh hold. Never resubmit the previous capture.
+export function attendanceGate(holdMs:number){
+ let hold=autoEnrollmentGate(holdMs),waiting=false,emptySince:number|undefined;
+ function reset(){
+  hold=autoEnrollmentGate(holdMs);
+  waiting=false;
+  emptySince=undefined;
+ }
+ return {reset,changeAction(){if(!waiting)reset()},check(ready:boolean,empty:boolean,now:number){
+  if(waiting){
+   emptySince=empty?(emptySince??now):undefined;
+   if(emptySince===undefined||now-emptySince<900)return null;
+   reset();
+  }
+  const next=hold.check(true,ready,now);
+  waiting=next.capture;
+  return next;
+ }};
+}

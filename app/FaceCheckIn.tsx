@@ -5,7 +5,7 @@ import {openFaceCamera} from './face-client';
 import {useEffect, useRef, useState} from 'react';
 import {ArrowLeft,CheckCircle2,CloudOff,ScanFace,TriangleAlert} from 'lucide-react';
 import {readApiJson} from './api-client';
-import {autoEnrollmentGate} from './auto-enrollment';
+import {attendanceGate} from './auto-enrollment';
 import {captureSequence, inspectCapture, loadFaceEngine} from './face-client';
 import {FACE_MODEL} from './face-math';
 import type {MotionAction} from './face-motion';
@@ -66,6 +66,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
  const [message,setMessage]=useState('Starting camera…');
  const [result,setResult]=useState<ScannerFeedback|null>(null);
  const [cameraError,setCameraError]=useState('');
+ const restartScan=useRef<(()=>void)|null>(null);
  const [retry,setRetry]=useState(0);
 
  useEffect(()=>{
@@ -89,10 +90,13 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
   let stream:MediaStream|undefined;
   let timer:ReturnType<typeof setTimeout>;
   let permissionHint:ReturnType<typeof setTimeout>;
-  let gate=autoEnrollmentGate(stableFaceHoldMs);
+  const gate=attendanceGate(stableFaceHoldMs);
   let gateMode=activeMode.current;
-  let waitingForExit=false;
-  let emptySince:number|undefined;
+  restartScan.current=()=>{
+   gate.reset();
+   setResult(null);
+   setMessage(readyMessage);
+  };
   const alive=()=>!controller.signal.aborted&&!document.hidden&&stream?.active===true;
   const stop=()=>{
    controller.abort();
@@ -116,7 +120,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
    if(response.status===422&&data.code&&Object.hasOwn(scanRejectionTitles,data.code)){
     throw new UnrecognizedWorkerError(data.error||'The scan could not be matched.',scanRejectionTitles[data.code]);
    }
-   if(!response.ok)throw Error(data.error||'Unable to record check-in. Ask the site operator for help.');
+   if(!response.ok)throw Error(data.error||'Unable to record attendance. Ask the site operator for help.');
    return data;
   }
 
@@ -168,35 +172,27 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
    if(recognitionDialog.current?.open){timer=setTimeout(()=>void inspect(),250);return;}
    const hint=await inspectCapture(player!);
    if(!alive())return;
-   if(waitingForExit){
-    const now=performance.now();
-    emptySince=hint.reason==='no-face'?emptySince??now:undefined;
-    if(emptySince!==undefined&&now-emptySince>=900){
-     waitingForExit=false;
-     emptySince=undefined;
-     gate=autoEnrollmentGate(stableFaceHoldMs);
-     setMessage(readyMessage);
-    }
-   }else{
-    if(gateMode!==activeMode.current){
-     gateMode=activeMode.current;
-     gate=autoEnrollmentGate(stableFaceHoldMs);
-    }
-    const next=gate.check(true,hint.ready,performance.now());
+   if(gateMode!==activeMode.current){
+    gateMode=activeMode.current;
+    gate.changeAction();
+   }
+   const next=gate.check(hint.ready,hint.reason==='no-face',performance.now());
+   if(next){
     setMessage(next.seconds?'Hold still · '+scannerActions[gateMode]+' will record automatically…':hint.ready?readyMessage:hint.message);
     if(next.capture){
-     waitingForExit=true;
+     let failed=false;
      setResult(null);
      setScanning(true);
      try{await scan(gateMode)}catch(error){
+      failed=true;
       if(alive())setResult({kind:error instanceof UnrecognizedWorkerError?'unrecognized':'retry',text:error instanceof Error?error.message:'Unable to record attendance.',title:error instanceof UnrecognizedWorkerError?error.title:undefined});
      }finally{
       if(!controller.signal.aborted)setScanning(false);
      }
-     if(alive())setMessage('Step away from the camera before the next scan.');
+     if(alive())setMessage(failed?'Tap Retry scan or step out of view briefly.':'Step away from the camera before the next scan.');
     }
    }
-   if(alive())timer=setTimeout(()=>void inspect(),hint.ready&&!waitingForExit?100:150);
+   if(alive())timer=setTimeout(()=>void inspect(),hint.ready&&next&&!next.capture?100:150);
   }
 
   async function start(){
@@ -235,7 +231,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
    }
   }
   void start();
-  return stop;
+  return ()=>{restartScan.current=null;stop()};
  },[workspaceId,userId,siteId,visible,paused,retry,locationReady]);
 
  const active=!!siteId&&visible&&!paused;
@@ -256,13 +252,14 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
   <OfflineSyncStatus summary={offline}/>
  </section>;
  return <section className="panel face-camera kiosk-scan">
-  <dialog ref={recognitionDialog} className="face-alert" aria-labelledby="scan-unrecognized-title" aria-describedby="scan-unrecognized-message" onClose={()=>setResult(current=>current?.kind==='unrecognized'?null:current)}>
+  <dialog ref={recognitionDialog} className="face-alert" aria-labelledby="scan-unrecognized-title" aria-describedby="scan-unrecognized-message" onClose={()=>setResult(current=>current?.kind==='unrecognized'?{...current,kind:'retry'}:current)}>
    <TriangleAlert className="scan-warning-icon" size={44} aria-hidden="true"/>
    <h2 id="scan-unrecognized-title">{result?.title||'Worker not recognized'}</h2>
    <p id="scan-unrecognized-message">{result?.kind==='unrecognized'?result.text:''}</p>
    {onEnroll&&result?.title===scanRejectionTitles.mismatch&&<p>Check the selected site. If the worker is already registered there, use Enroll face to check their enrollment.</p>}
    {onEnroll&&result?.title===scanRejectionTitles.mismatch&&<button className="btn" onClick={onEnroll}>Enroll face</button>}
    {onRegister&&(result?.title===scanRejectionTitles.mismatch||result?.title===scanRejectionTitles['site-no-workers'])&&<button className={onEnroll?'text-btn':'btn'} onClick={onRegister}>Register New Worker</button>}
+   <button className="btn" onClick={()=>{recognitionDialog.current?.close();restartScan.current?.()}}>Retry scan</button>
    <button className={onEnroll||onRegister?'text-btn':'btn'} onClick={()=>recognitionDialog.current?.close()}>Return to scanner</button>
   </dialog>
   <div className="camera-stage" data-preview={hasPreview?'live':siteId?'waiting':'select-site'} data-camera-error={!!cameraError&&!paused||undefined}>
@@ -278,6 +275,7 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
     {siteId&&<label className="select-wrap">Action
      <select value={mode} disabled={active&&scanning} onChange={event=>{
       const action=event.target.value as ScannerAction;
+      if(result?.kind==='retry')restartScan.current?.();
       activeMode.current=action;
       setMode(action);
       setResult(null);
@@ -294,11 +292,12 @@ export default function FaceCheckIn({workspaceId, userId, siteId, siteName, onBa
     })[mode]}</small>
    </div>
    <div className="kiosk-feedback"><div role="status">
-    {active&&result?.kind==='matched'&&<p className="kiosk-success-title">Face Scanned Successfully</p>}
+    {active&&result?.kind==='matched'&&<p className="kiosk-success-title">{result.newEntry?'Attendance saved':'Already recorded'}</p>}
     {active&&result&&result.kind!=='unrecognized'&&<div className={'kiosk-result '+result.kind}>
      {result.kind==='matched'?<CheckCircle2 className={result.newEntry?"attendance-confirmed":undefined} aria-hidden="true"/>:result.kind==='saved'?<CloudOff aria-hidden="true"/>:<TriangleAlert aria-hidden="true"/>}
      <div><strong>{result.kind==='matched'?result.worker:result.kind==='saved'?'Saved offline':'Scan needs attention'}</strong><span>{result.text}</span></div>
     </div>}
+    {active&&result?.kind==='retry'&&!scanning&&<button className="btn" onClick={()=>restartScan.current?.()}>Retry scan</button>}
     <p className="kiosk-status">{status}</p></div>
     {!!siteId&&(!cameraError||paused)&&<button className="btn secondary scanner-control" onClick={()=>setPaused(value=>!value)}>{paused?'Resume camera':'Pause camera'}</button>}
    </div>
