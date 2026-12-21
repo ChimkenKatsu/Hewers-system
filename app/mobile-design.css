@@ -828,3 +828,19 @@ dialog.attendance-location::backdrop{background:#031b3299}
 .attendance-location button{display:flex;width:100%;justify-content:center;min-height:44px;margin-top:8px}
 .attendance-location .text-btn{color:inherit}
 @media(prefers-color-scheme:dark){dialog.attendance-location{background:#14283a;color:#f6faff}}
+
+@media screen and (max-width:700px){
+ .app-shell .reports-workspace,.app-shell .mobile-report-finder{min-width:0;max-width:100%}
+ .app-shell .mobile-report-finder>.btn{margin:12px 0 16px}
+ .app-shell .mobile-report-results{min-height:0;padding:16px;max-width:100%}
+ .app-shell .mobile-report-results h2{font-size:17px;font-weight:700;margin:0}
+ .app-shell .mobile-report-results>p{margin:6px 0 14px;text-align:left;font-size:14px;color:inherit}
+ .app-shell .mobile-report-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;margin:0;padding:12px 0;border-top:1px solid var(--line)}
+ .app-shell .mobile-report-row:last-child{padding-bottom:0}
+ .app-shell .mobile-report-link{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;background:transparent;border:0;color:inherit;min-width:0;text-align:left;padding:4px 0;white-space:normal;overflow-wrap:anywhere;font:inherit;font-size:14px;line-height:1.4}
+ .app-shell .mobile-report-link strong{display:flex;align-items:center;gap:4px;font-size:16px}
+ .app-shell .mobile-report-link span{white-space:normal;overflow-wrap:anywhere}
+ .app-shell .mobile-report-row>.icon-btn{display:flex;flex-direction:column;gap:3px;width:54px;height:auto;min-height:54px;padding:6px;font-size:11px;font-weight:600;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px}
+ .app-shell .mobile-tabbar button{flex:1 0 auto;min-width:44px;padding-inline:1px}
+ .app-shell .mobile-tabbar button span{white-space:nowrap;overflow-wrap:normal;font-size:clamp(10px,2.9vw,12px);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+}
