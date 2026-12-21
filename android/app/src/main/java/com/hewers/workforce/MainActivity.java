@@ -104,6 +104,26 @@ public class MainActivity extends ComponentActivity {
             @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params) { if(!AppPolicy.isAppUrl(view.getUrl()))return false;if(photoCallback!=null)photoCallback.onReceiveValue(null);photoCallback=callback;Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("image/*");intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp"});try{startActivityForResult(intent,PHOTO);}catch(ActivityNotFoundException e){photoCallback.onReceiveValue(null);photoCallback=null;toast("No photo picker is available on this phone.");}return true; }
             @Override public boolean onCreateWindow(WebView view,boolean dialog,boolean userGesture,android.os.Message resultMsg) { if(!userGesture)return false;WebView popup=new WebView(MainActivity.this);popup.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){openExternal(r.getUrl().toString());v.destroy();return true;}});((WebView.WebViewTransport)resultMsg.obj).setWebView(popup);resultMsg.sendToTarget();return true; }
         });
+        if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)){
+            WebViewCompat.addWebMessageListener(web,"HewersExcel",Collections.singleton(AppPolicy.ORIGIN),(view,message,source,isMainFrame,reply)->{
+                if(!isMainFrame||!AppPolicy.isAppUrl(source.toString())||!AppPolicy.isAppUrl(web.getUrl()))return;
+                if(pendingExport!=null){toast("Finish saving the current file first.");return;}
+                try{
+                    String raw=message.getData();
+                    if(raw==null||raw.length()>22370000)throw new IllegalArgumentException();
+                    JSONObject value=new JSONObject(raw);
+                    String name=AppPolicy.excelName(value.getString("name"));
+                    byte[] bytes=android.util.Base64.decode(value.getString("base64"),android.util.Base64.NO_WRAP);
+                    if(bytes.length<4||bytes.length>16*1024*1024||bytes[0]!='P'||bytes[1]!='K'||bytes[2]!=3||bytes[3]!=4)throw new IllegalArgumentException();
+                    Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                    intent.putExtra(Intent.EXTRA_TITLE,name);
+                    pendingExport=bytes;
+                    startActivityForResult(intent,EXPORT);
+                }catch(Exception e){pendingExport=null;toast("Unable to prepare Excel. Try a shorter date range or open Hewers in Chrome.");}
+            });
+        }
         if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))WebViewCompat.addWebMessageListener(web,"HewersDownloads",Collections.singleton(AppPolicy.ORIGIN),(view,message,source,isMainFrame,reply)->{if(!isMainFrame||!AppPolicy.isAppUrl(source.toString())||!AppPolicy.isAppUrl(web.getUrl()))return;try{JSONObject value=new JSONObject(message.getData());String text=value.getString("text"),name=AppPolicy.downloadName(value.getString("name"));if(text.getBytes(StandardCharsets.UTF_8).length>2*1024*1024){toast("This export is too large. Download it in your browser.");return;}if(pendingExport!=null){toast("Finish saving the current file first.");return;}pendingExport=text.getBytes(StandardCharsets.UTF_8);Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType(name.endsWith(".csv")?"text/csv":"text/plain");intent.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(intent,EXPORT);}catch(Exception e){pendingExport=null;toast("The file could not be prepared. Try again.");}});
         if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))WebViewCompat.addWebMessageListener(web,"HewersOffline",Collections.singleton(AppPolicy.ORIGIN),(view,message,source,isMainFrame,reply)->{
             if(!isMainFrame||!AppPolicy.isAppUrl(source.toString())||!AppPolicy.isAppUrl(web.getUrl()))return;
@@ -145,7 +165,7 @@ public class MainActivity extends ComponentActivity {
             return;
         }
         if(code==NOTIFICATIONS&&results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED&&AppPolicy.isAppUrl(web.getUrl()))web.evaluateJavascript("window.dispatchEvent(new Event('hewers-push-ready'))",null);if(code==CAMERA&&pendingCamera!=null){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED&&AppPolicy.isAppUrl(web.getUrl()))pendingCamera.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else pendingCamera.deny();pendingCamera=null;}}
-    @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if(code==PHOTO&&photoCallback!=null){Uri uri=result==RESULT_OK&&data!=null?data.getData():null;String type=uri!=null?getContentResolver().getType(uri):null;photoCallback.onReceiveValue(uri!=null&&"content".equals(uri.getScheme())&&type!=null&&(type.equals("image/jpeg")||type.equals("image/png")||type.equals("image/webp"))?new Uri[]{uri}:null);photoCallback=null;}if(code==EXPORT){byte[] bytes=pendingExport;pendingExport=null;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&bytes!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out==null)throw new java.io.IOException();out.write(bytes);toast("File saved.");}catch(Exception e){toast("The file could not be saved. Try exporting again.");}}}}
+    @Override protected void onActivityResult(int code,int result,Intent data){super.onActivityResult(code,result,data);if(code==PHOTO&&photoCallback!=null){Uri uri=result==RESULT_OK&&data!=null?data.getData():null;String type=uri!=null?getContentResolver().getType(uri):null;photoCallback.onReceiveValue(uri!=null&&"content".equals(uri.getScheme())&&type!=null&&(type.equals("image/jpeg")||type.equals("image/png")||type.equals("image/webp"))?new Uri[]{uri}:null);photoCallback=null;}if(code==EXPORT){byte[] bytes=pendingExport;pendingExport=null;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&bytes!=null){new Thread(()->{try(OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out==null)throw new java.io.IOException();out.write(bytes);}catch(Exception e){runOnUiThread(()->toast("The file could not be saved. Try exporting again."));return;}runOnUiThread(()->toast("File saved."));}).start();}}}
     @Override protected void onSaveInstanceState(Bundle out){web.saveState(out);super.onSaveInstanceState(out);}
     @Override protected void onPause(){web.onPause();CookieManager.getInstance().flush();super.onPause();}
     @Override protected void onResume(){offline.sync();super.onResume();if(web!=null)web.onResume();}

@@ -38,7 +38,7 @@ export function createReportWorkbook(kind:ReportKind,rows:(string|number)[][],si
 }
 
 export async function downloadReportExcel(kind:ReportKind,rows:(string|number)[][],site:string,date:string,photos:Record<string,string>={}){
- if('HewersDownloads' in window)throw Error('For formatted Excel, open Hewers in your browser. CSV downloads are available in this app.');
+
  await downloadWorkbook(createReportWorkbook(kind,rows,site,date,new Date(),photos),'Hewers-'+kind+'-'+date+'.xlsx');
 }
 
@@ -83,6 +83,16 @@ export function createPayrollWorkbook(rows:PayrollRow[]){
 
 export async function downloadWorkbook(workbook:ExcelJS.Workbook,filename:string){
  const bytes=await workbook.xlsx.writeBuffer();
+ const bridge=(window as Window&{HewersExcel?:{postMessage:(value:string)=>void}}).HewersExcel;
+ if(bridge){
+  const data=new Uint8Array(bytes);
+  if(data.byteLength>16*1024*1024)throw Error('Choose a shorter date range or download the workbook in Chrome.');
+  const encoded:string[]=[];
+  for(let i=0;i<data.length;i+=24576)encoded.push(btoa(String.fromCharCode(...data.subarray(i,i+24576))));
+  bridge.postMessage(JSON.stringify({name:filename,base64:encoded.join('')}));
+  return;
+ }
+ if('HewersDownloads' in window)throw Error('Open Hewers in Chrome to download Excel, or update the Android app.');
  const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
  const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }

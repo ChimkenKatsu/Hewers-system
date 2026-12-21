@@ -844,3 +844,8 @@ dialog.attendance-location::backdrop{background:#031b3299}
  .app-shell .mobile-tabbar button{flex:1 0 auto;min-width:44px;padding-inline:1px}
  .app-shell .mobile-tabbar button span{white-space:nowrap;overflow-wrap:normal;font-size:clamp(10px,2.9vw,12px);-webkit-text-size-adjust:100%;text-size-adjust:100%}
 }
+
+@media screen and (max-width:700px){
+ .app-shell .mobile-report-row>.mobile-attendance-excel{grid-column:1/-1;width:100%;min-height:48px;height:auto;padding:12px;white-space:normal;line-height:1.35;gap:8px}
+ .app-shell .mobile-attendance-excel svg{flex-shrink:0}
+}
